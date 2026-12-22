@@ -311,7 +311,8 @@ async function azar(semilla, rondas) {
   const v = as.map((a) => a.ve());
   ok(igual(v[0], v[1]) && igual(v[1], v[2]), `azar ${semilla}: los tres iguales`, JSON.stringify(v).slice(0, 3000));
   ok(g.puts === n, `azar ${semilla}: y se quedan quietos`, g.puts - n);
-  for (const p of Object.values(v[0].webs)) ok(!(['por-subir', 'subida'].includes(p.sale.etapa) && !p.sale.aprobada), `azar ${semilla}: nada sin visto bueno`, JSON.stringify(p.sale));
+  // Una ya publicada no retrocede aunque luego se le retire el visto bueno (quitarAprobacion, en ventas.js).
+  for (const p of Object.values(v[0].webs)) ok(p.sale.aprobada || !(p.sale.etapa === 'por-subir' || (p.sale.etapa === 'subida' && !p.sale.publicada)), `azar ${semilla}: nada sin visto bueno`, JSON.stringify(p.sale));
   as.forEach((a) => a.cierra());
   g.server.close();
   g.server.closeAllConnections();

@@ -381,7 +381,7 @@ function renderHoy() {
 }
 
 // ---------------------------------------------------------------- las placas en fila
-const zonaHoy = (w, h) => (V.movil ? { x: w * 0.06, y: 104, w: w * 0.9, h: 170 } : w > 1040 ? { x: w * 0.55, y: h * 0.1, w: w * 0.53, h: h * 0.64 } : { x: w * 0.56, y: h * 0.06, w: w * 0.43, h: h * 0.5 });
+const zonaHoy = (w, h) => (V.movil && ui.ancha ? { x: w * 0.59, y: 70, w: w * 0.39, h: Math.min(h * 0.6, 420) } : V.movil ? { x: w * 0.06, y: 104, w: w * 0.9, h: ui.tableta ? 300 : 170 } : w > 1040 ? { x: w * 0.55, y: h * 0.1, w: w * 0.53, h: h * 0.64 } : { x: w * 0.56, y: h * 0.06, w: w * 0.43, h: h * 0.5 });
 function escenaHoy(cola, antes) {
   let ids = cola.map((x) => x.p.id);
   if (!ids.length) ids = [...S.projects].sort((a, b) => (b.filesUpdatedAt || 0) - (a.filesUpdatedAt || 0)).map((p) => p.id);

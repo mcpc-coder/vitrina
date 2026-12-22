@@ -3,6 +3,30 @@
 // todo lo demás (pantallas, reglas y textos) es el código del escritorio.
 
 const CON_DEDO = matchMedia('(pointer: coarse)').matches;
+// El iPad dice que es un Mac: se le reconoce por la pantalla táctil.
+const esIpad = /iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const APARATO = esIpad ? 'iPad' : 'móvil';
+// Tableta: barra al lado y más columnas. Se mira la pantalla entera para que el teclado no la cambie, y el
+// ancho de la ventana para que, compartiendo pantalla con otra app, se vea como en un móvil.
+function ponForma() {
+  const t = innerWidth >= 700 && Math.min(screen.width, screen.height) >= 600;
+  const a = t && innerWidth >= 1000;
+  if (ui.tableta === t && ui.ancha === a) return false;
+  ui.tableta = t;
+  ui.ancha = a;
+  document.documentElement.classList.toggle('tableta', t);
+  document.documentElement.classList.toggle('ancha', a);
+  return true;
+}
+ponForma();
+addEventListener('resize', () => {
+  if (!ponForma() || !S.listo) return;
+  pintaMarco();
+  if (ui.view === 'preview') return; // la vista previa se encaja sola, sin volver a cargar la web
+  const y = main.scrollTop;
+  render();
+  main.scrollTop = y;
+});
 // Los archivos elegidos en el móvil: se abre su selector y se devuelven.
 function elige({ acepta = '', varios = false } = {}) {
   return new Promise((ok) => {
@@ -40,7 +64,7 @@ function entregar({ nombre, blob, size }, { titulo, texto = '', hecho = null, ar
     body: `${texto ? `<p class="hint">${texto}</p>` : ''}
       <div class="apila">
         ${puede ? `<button class="btn primary grande" data-comparte>${icon('subir')}Compartir…</button>` : ''}
-        <a class="btn grande ${puede ? '' : 'primary'}" data-guarda download="${esc(nombre)}">${icon('download')}Guardar en el móvil</a>
+        <a class="btn grande ${puede ? '' : 'primary'}" data-guarda download="${esc(nombre)}">${icon('download')}Guardar en el ${APARATO}</a>
       </div>
       ${puede ? '' : '<p class="hint">Este navegador no deja compartir este tipo de archivo: guárdalo y lo tendrás en Descargas.</p>'}`,
     foot: '<button class="btn ghost" data-x>Cerrar</button>',
@@ -66,7 +90,7 @@ function entregar({ nombre, blob, size }, { titulo, texto = '', hecho = null, ar
             await navigator.share({ files, title: nombre });
             listo('Compartido.');
           } catch (e) {
-            if (e.name !== 'AbortError') toast('El móvil no ha dejado compartirlo. Usa «Guardar en el móvil».', 'error', { ms: 7000 });
+            if (e.name !== 'AbortError') toast(`El ${APARATO} no ha dejado compartirlo. Usa «Guardar en el ${APARATO}».`, 'error', { ms: 7000 });
           }
         };
       $('[data-x]', el).onclick = close;
@@ -119,10 +143,21 @@ openMenu = function (ancla, items) {
   const l = items
     .filter((x) => x && x.label !== 'Quitar de Cloudflare…')
     .map((x) => (x.label === 'Guardar ZIP como…' ? { ...x, label: 'Sacar el ZIP…' } : x));
-  menuPC(ancla && ancla.getBoundingClientRect ? ancla : main, l);
-  openMenuEl.removeAttribute('style');
+  const suelto = !ancla || !ancla.getBoundingClientRect || ancla === main;
+  menuPC(suelto ? main : ancla, l);
+  if (ui.tableta && !suelto) {
+    // Con sitio de sobra, el menú sale junto a lo que se ha pulsado.
+    const r = ancla.getBoundingClientRect();
+    openMenuEl.classList.add('junto');
+    const an = openMenuEl.offsetWidth;
+    const al = openMenuEl.offsetHeight;
+    const x = r.left + an > innerWidth - 12 ? r.right - an : r.left;
+    const y = r.bottom + 6 + al > innerHeight - 12 ? r.top - al - 6 : r.bottom + 6;
+    openMenuEl.style.left = Math.max(12, Math.min(x, innerWidth - an - 12)) + 'px';
+    openMenuEl.style.top = Math.max(12, Math.min(y, innerHeight - al - 12)) + 'px';
+  } else openMenuEl.removeAttribute('style');
   velo = document.createElement('div');
-  velo.className = 'menu-velo';
+  velo.className = 'menu-velo' + (ui.tableta && !suelto ? ' claro' : '');
   velo.onclick = closeMenu;
   document.body.insertBefore(velo, openMenuEl);
 };
@@ -164,7 +199,7 @@ async function ponPortada(id) {
 }
 deleteWeb = async function (id) {
   const p = proj(id);
-  const ok = await confirmModal({ title: 'Quitar ' + p.name, text: 'Se borra de este móvil: la web, sus datos de venta y sus notas. No se puede deshacer. Si está publicada, sigue publicada.', ok: 'Quitar', danger: true });
+  const ok = await confirmModal({ title: 'Quitar ' + p.name, text: `Se borra de este ${APARATO}: la web, sus datos de venta y sus notas. No se puede deshacer. Si está publicada, sigue publicada.`, ok: 'Quitar', danger: true });
   if (!ok) return;
   if (ui.view === 'preview' && ui.pvId === id) go(vistaVolver());
   while (modals.length) modals[modals.length - 1]();
@@ -188,7 +223,7 @@ webModal = function (p = null) {
         ed
           ? ''
           : `<div class="choice" id="src">
-        <button type="button" data-src="zip" class="on"><b>${icon('zip')}Con sus archivos</b>Un ZIP o un index.html que tengas en el móvil.</button>
+        <button type="button" data-src="zip" class="on"><b>${icon('zip')}Con sus archivos</b>Un ZIP o un index.html que tengas en el ${APARATO}.</button>
         <button type="button" data-src="nada"><b>${icon('edit')}A mano</b>Solo nombre, teléfono y su dirección si ya está publicada.</button>
       </div>
       <button type="button" class="picked elige" id="picked">${icon('download')}<span>Elegir el ZIP o el index.html</span></button>`
@@ -319,7 +354,7 @@ V.on('bloqueada', (url) => {
   bloqueada = url;
   modal({
     title: 'Ábrelo desde aquí',
-    sub: 'El móvil no ha dejado abrirlo solo.',
+    sub: `El ${APARATO} no ha dejado abrirlo solo.`,
     foco: false,
     clase: 'entrega',
     body: `<div class="apila"><a class="btn primary grande" target="_blank" rel="noopener" href="${esc(url)}">${icon('globe')}Abrir</a></div><p class="hint">Si era para enviar un mensaje, al volver pulsa «Marcar enviada».</p>`,
@@ -417,7 +452,7 @@ async function copiaEncargo(l) {
 // ---------------------------------------------------------------- vista previa
 delete PV_MODOS.ambos;
 if (store.get('pvModoMovil', '') !== 'puesto') {
-  store.set('pvMode', 'movil');
+  store.set('pvMode', ui.tableta ? 'tablet' : 'movil');
   store.set('pvModoMovil', 'puesto');
 }
 emula = () => Promise.resolve();
@@ -575,8 +610,8 @@ pintaMarco = function () {
   pintaMarcoPC();
   document.body.dataset.vista = ui.view;
   const v = ui.view === 'preview' ? vistaVolver() : ui.view;
-  $('#btn-mas').classList.toggle('on', ['mejoras', 'ideas', 'contenido'].includes(v));
-  $('#c-mas').textContent = mejorasPendientes() || '';
+  $('#btn-mas').classList.toggle('on', !ui.tableta && ['mejoras', 'ideas', 'contenido'].includes(v));
+  $('#c-mas').textContent = (!ui.tableta && mejorasPendientes()) || '';
   const t = $('#tira');
   const pide = S.movil && S.movil.pideCopia && !ui.sinCopia && ui.view === 'hoy';
   t.hidden = !(versionNueva || pide);
@@ -587,10 +622,12 @@ $('#btn-mas').onclick = (e) => {
   const m = mejorasPendientes();
   const n = S.ideas.filter((i) => !i.convertedTo).length;
   openMenu(e.currentTarget, [
-    { icon: 'wand', label: 'Mejoras', n: m || null, check: ui.view === 'mejoras', fn: () => go('mejoras') },
-    { icon: 'bulb', label: 'Ideas', n: n || null, check: ui.view === 'ideas', fn: () => go('ideas') },
-    { icon: 'megaphone', label: 'Contenido', check: ui.view === 'contenido', fn: () => go('contenido') },
-    { sep: true },
+    ...(ui.tableta ? [] : [
+      { icon: 'wand', label: 'Mejoras', n: m || null, check: ui.view === 'mejoras', fn: () => go('mejoras') },
+      { icon: 'bulb', label: 'Ideas', n: n || null, check: ui.view === 'ideas', fn: () => go('ideas') },
+      { icon: 'megaphone', label: 'Contenido', check: ui.view === 'contenido', fn: () => go('contenido') },
+      { sep: true },
+    ]),
     { icon: 'undo', label: pila.length ? `Deshacer: ${pila[pila.length - 1].msg}` : 'Nada que deshacer', fn: () => deshacer() },
     { icon: 'plus', label: 'Añadir una web…', fn: () => webModal() },
     { icon: 'download', label: 'Traer datos…', fn: () => traerModal() },
@@ -618,7 +655,7 @@ async function copiaModal() {
     const r = await V.call('copia:hacer');
     entregar(r, {
       titulo: 'Copia lista',
-      texto: `Lleva ${plural(r.webs, 'web', 'webs')} con sus datos de venta. Guárdala fuera del móvil (Drive, iCloud, tu correo…): si lo pierdes, con ella lo recuperas todo.`,
+      texto: `Lleva ${plural(r.webs, 'web', 'webs')} con sus datos de venta. Guárdala fuera del ${APARATO} (Drive, iCloud, tu correo…): si lo pierdes, con ella lo recuperas todo.`,
       hecho: () => V.call('copia:hecha').catch(() => {}),
     });
   });
@@ -633,7 +670,7 @@ function traerModal() {
       <button type="button" class="picked elige" data-elige>${icon('download')}<span>Elegir archivos</span></button>
       <ul class="lista-hint">
         <li><b>Tu VITRINA del ordenador:</b> el ZIP de la carpeta «biblioteca», o su vitrina.json (sin las páginas).</li>
-        <li><b>Una copia de este móvil:</b> el ZIP que hizo «Guardar copia».</li>
+        <li><b>Una copia de este ${APARATO}:</b> el ZIP que hizo «Guardar copia».</li>
         <li><b>Fichas de webs o prospectos:</b> uno o varios archivos JSON.</li>
       </ul>
       <label class="field"><span>O pega aquí el texto de las fichas o de los prospectos</span><textarea data-pega rows="5" placeholder="{ … }" spellcheck="false" autocapitalize="off"></textarea></label>`,
@@ -671,7 +708,7 @@ function resumenModal(r) {
     l.push(`<li>${c.zip ? `${c.conArchivos} con su página guardada` : 'Sin las páginas: solo sus datos de venta'}</li>`);
     if (c.ideas) l.push(`<li>${plural(c.ideas, 'idea', 'ideas')}</li>`);
     if (c.fecha) l.push(`<li>Copia de ${esc(fmtWhen(c.fecha))}</li>`);
-    if (c.yaEstan) l.push(`<li>${c.yaEstan === c.webs ? 'Todas ya están' : `${c.yaEstan} ya ${c.yaEstan === 1 ? 'está' : 'están'}`} en este móvil</li>`);
+    if (c.yaEstan) l.push(`<li>${c.yaEstan === c.webs ? 'Todas ya están' : `${c.yaEstan} ya ${c.yaEstan === 1 ? 'está' : 'están'}`} en este ${APARATO}</li>`);
   }
   if (r.fichas.length) l.push(`<li><b>${plural(r.fichas.length, 'ficha', 'fichas')}</b>: ${r.fichas.slice(0, 8).map((f) => `${esc(f.nombre)} (${f.hay ? 'completa la que hay' : 'web nueva'})`).join(', ')}</li>`);
   if (r.prospectos) l.push(`<li><b>${plural(r.prospectos, 'prospecto', 'prospectos')}</b>${r.habiaProspectos ? `: sustituyen a los ${r.habiaProspectos} de ahora` : ''}</li>`);
@@ -681,7 +718,7 @@ function resumenModal(r) {
     foco: false,
     body: `<ul class="lista-hint grande">${l.join('')}</ul>
       ${elegir ? `<div class="apila"><button class="btn primary grande" data-modo="juntar">${icon('plus')}Juntar con lo que tengo</button><button class="btn grande" data-modo="sustituir">${icon('refresh')}Sustituirlo todo</button></div>
-      <p class="hint"><b>Juntar</b> añade lo que falta y no cambia lo que ya tienes. <b>Sustituir</b> borra lo de este móvil y deja solo lo de la copia.</p>` : ''}`,
+      <p class="hint"><b>Juntar</b> añade lo que falta y no cambia lo que ya tienes. <b>Sustituir</b> borra lo de este ${APARATO} y deja solo lo de la copia.</p>` : ''}`,
     foot: `<button class="btn ghost" data-x>Cancelar</button>${elegir ? '' : '<button class="btn primary" data-modo="juntar">Traerlo</button>'}`,
     onMount(el, close) {
       $('[data-x]', el).onclick = close;
@@ -689,7 +726,7 @@ function resumenModal(r) {
         (b) =>
           (b.onclick = async () => {
             const modo = b.dataset.modo;
-            if (modo === 'sustituir' && !(await confirmModal({ title: 'Sustituirlo todo', text: `Se borra lo que hay ahora en este móvil (${plural(S.projects.length, 'web', 'webs')}) y se pone lo de la copia. No se puede deshacer.`, ok: 'Sustituir', danger: true }))) return;
+            if (modo === 'sustituir' && !(await confirmModal({ title: 'Sustituirlo todo', text: `Se borra lo que hay ahora en este ${APARATO} (${plural(S.projects.length, 'web', 'webs')}) y se pone lo de la copia. No se puede deshacer.`, ok: 'Sustituir', danger: true }))) return;
             $$('[data-modo]', el).forEach((x) => (x.disabled = true));
             const t = toast('Trayendo los datos…', 'work', { ms: 0 });
             try {
@@ -713,7 +750,7 @@ function resumenModal(r) {
 
 // ---------------------------------------------------------------- ajustes
 const instalada = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-const esIphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const esIphone = esIpad || /iPhone|iPod/.test(navigator.userAgent);
 let ofrece = null; // Android: el aviso de instalar, guardado para cuando se pulse
 addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
@@ -741,7 +778,7 @@ ajustesModal = function () {
       <p class="hint">${m.copia ? `Última copia: ${esc(fmtWhen(m.copia))}.` : 'Aún no has guardado ninguna copia.'} Con «traer datos» entran tu VITRINA del ordenador, fichas y prospectos.${m.persistente ? '' : ' El móvil podría borrar lo guardado si se queda sin sitio: guarda copias a menudo.'}</p>
       ${instalada() ? '' : `<div class="sect">Instalar</div><p class="hint">${comoInstalar()}${esIphone ? ' Hazlo antes de meter datos: la app instalada no ve lo que guardes en Safari.' : ''}</p>${ofrece ? `<div class="apila"><button class="btn grande" data-instala>${icon('phone')}Instalar en este móvil</button></div>` : ''}`}
       <div class="sect">Aspecto</div>
-      <div class="field"><span>Luz</span><div class="seg-field" id="a-tema">${op('tema', [['auto', 'Como el móvil'], ['noche', 'Noche'], ['dia', 'Día']], st.tema || 'auto')}</div></div>
+      <div class="field"><span>Luz</span><div class="seg-field" id="a-tema">${op('tema', [['auto', `Como el ${APARATO}`], ['noche', 'Noche'], ['dia', 'Día']], st.tema || 'auto')}</div></div>
       <div class="field"><span>3D</span><div class="seg-field" id="a-cal">${op('cal', [['plana', 'Sin 3D'], ['ligera', 'Ligero']], calidadQueToca())}</div></div>
       <p class="hint">Sin 3D gasta menos batería. El ligero solo trabaja cuando algo se mueve.</p>
       <div class="sect">Mensajes por defecto</div>
@@ -768,7 +805,7 @@ ajustesModal = function () {
         run(async () => {
           await V.call('settings:update', { calidad: v });
           if (v === 'ligera' && Escena.sinGrafica) {
-            toast('Este móvil no puede con el 3D: VITRINA sigue sin él.');
+            toast(`Este ${APARATO} no puede con el 3D: VITRINA sigue sin él.`);
             await V.call('settings:update', { calidad: 'plana' });
             $$('#a-cal button', el).forEach((x) => x.classList.toggle('on', x.dataset.cal === 'plana'));
           }
@@ -807,7 +844,7 @@ function bienvenida() {
   const def = (S.settings && S.settings.plantillaMensaje) || '';
   modal({
     title: 'Esta es tu VITRINA',
-    sub: 'Lo que escribas se queda en este móvil, salvo que lo conectes con tu ordenador.',
+    sub: `Lo que escribas se queda en este ${APARATO}, salvo que lo conectes con tu ordenador.`,
     foco: false,
     clase: 'bienvenida',
     body: `
@@ -1008,7 +1045,7 @@ function candado(robar) {
     await new Promise((r) => setTimeout(r, 300));
   }
   document.documentElement.classList.add('lista');
-  pantallaAviso('VITRINA ya está abierta', 'Parece que la tienes abierta en otra ventana de este móvil.', 'Usar aquí', async () => {
+  pantallaAviso('VITRINA ya está abierta', `Parece que la tienes abierta en otra ventana de este ${APARATO}.`, 'Usar aquí', async () => {
     $('#layer').innerHTML = '';
     await candado(true);
     V.empezar();
@@ -1020,7 +1057,7 @@ V.call('state').then(
       if (!S.movil.presentado && !S.projects.length) bienvenida();
       else if (sobrado() && !S.movil.aviso3d && S.projects.length > 2 && calidadQueToca() === 'plana') {
         V.call('movil:apunta', { aviso3d: true }).catch(() => {});
-        toast('Tu móvil puede con las webs en 3D.', 'info', { ms: 10000, action: { label: 'Probar', fn: () => run(() => V.call('settings:update', { calidad: 'ligera' })) } });
+        toast(`Tu ${APARATO} puede con las webs en 3D.`, 'info', { ms: 10000, action: { label: 'Probar', fn: () => run(() => V.call('settings:update', { calidad: 'ligera' })) } });
       }
     }, 300),
   (e) => {

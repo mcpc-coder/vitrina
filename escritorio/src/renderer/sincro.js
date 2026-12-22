@@ -25,8 +25,8 @@ function sincroBoxHtml() {
       </div>`;
   }
   return `<p class="hint">Lo que cambies aquí aparece en ${otro}, y al revés. Los datos pasan cifrados por un repositorio privado de tu GitHub: sin la contraseña que pongas abajo no se pueden leer.</p>
-    <div class="row">${V.movil ? '' : web('repo', SINCRO_REPO_WEB, '1. Crear el repositorio')}${web('clave', SINCRO_CLAVE_WEB, V.movil ? 'Crear la clave de este móvil' : '2. Crear la clave')}</div>
-    <p class="hint">${V.movil ? '' : 'El repositorio se llama «vitrina-datos» y tiene que ser <b>privado</b>. '}Al crear la clave: en «Repository access» elige «Only select repositories» y marca solo «vitrina-datos»; en permisos, «Contents» tiene que poner «Read and write». Cada aparato puede tener la suya: si pierdes el móvil, borras solo esa.</p>
+    <div class="row">${V.movil ? '' : web('repo', SINCRO_REPO_WEB, '1. Crear el repositorio')}${web('clave', SINCRO_CLAVE_WEB, V.movil ? `Crear la clave de este ${APARATO}` : '2. Crear la clave')}</div>
+    <p class="hint">${V.movil ? '' : 'El repositorio se llama «vitrina-datos» y tiene que ser <b>privado</b>. '}Al crear la clave: en «Repository access» elige «Only select repositories» y marca solo «vitrina-datos»; en permisos, «Contents» tiene que poner «Read and write». Cada aparato puede tener la suya: si pierdes ${V.movil ? `el ${APARATO}` : 'el móvil'}, borras solo esa.</p>
     <label class="field"><span>Clave de GitHub</span><input data-sin-token type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…"></label>
     <label class="field"><span>Contraseña de sincronización · la misma en todos los aparatos, 10 letras o más</span><input data-sin-pass type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
     <p class="hint">Apúntala: si se olvida, nadie puede recuperarla. Tus datos de este aparato no se pierden, pero habría que volver a conectar.</p>

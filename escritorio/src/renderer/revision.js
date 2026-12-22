@@ -458,7 +458,7 @@ function mejoraModal(id = null) {
         </div>
         <input type="file" data-file accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
       </div>
-      <p class="hint">${V.movil ? 'Se guarda en el móvil. En «Mejoras» puedes copiar el encargo para pegárselo a Claude.' : 'Se guarda en el buzón. Para que Claude la aplique, dile «mejoras» en el chat.'}</p>`,
+      <p class="hint">${V.movil ? `Se guarda en el ${APARATO}. En «Mejoras» puedes copiar el encargo para pegárselo a Claude.` : 'Se guarda en el buzón. Para que Claude la aplique, dile «mejoras» en el chat.'}</p>`,
     foot: `<button class="btn ghost" data-cancel>Cancelar</button><button class="btn primary" data-save>${icon('check')}Guardar petición</button>`,
     onMount(el, close) {
       const ta = $('[data-texto]', el);

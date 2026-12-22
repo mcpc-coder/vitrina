@@ -3,16 +3,16 @@
 Para llevar las webs que haces a negocios: revisarlas, dar el visto bueno, escribir al negocio y seguir la venta.
 Hay dos versiones, con las mismas pantallas y las mismas reglas:
 
-- **Móvil** (iPhone y Android): se abre en el navegador y se instala con su icono. Funciona sin internet.
+- **Móvil y tableta** (iPhone, iPad y Android): se abre en el navegador y se instala con su icono. Funciona sin internet.
 - **Ordenador** (Windows).
 
 Los datos se quedan en cada aparato. Si los conectas entre sí, pasan cifrados por un repositorio **privado** aparte. En este, que es público, no hay ninguno y no deben subirse nunca.
 
 ## Instalar en el móvil
 
-Instálala **antes** de meter datos: en el iPhone, la app instalada no ve lo que guardaste en Safari.
+Instálala **antes** de meter datos: en el iPhone y el iPad, la app instalada no ve lo que guardaste en Safari.
 
-- **iPhone:** abre la dirección en Safari → Compartir → «Añadir a pantalla de inicio».
+- **iPhone y iPad:** abre la dirección en Safari → Compartir → «Añadir a pantalla de inicio».
 - **Android:** abre la dirección en Chrome → menú (tres puntos) → «Instalar aplicación».
 
 ## Móvil y ordenador a la vez
@@ -62,6 +62,8 @@ python movil/pruebas/escritorio.py
 node movil/pruebas/sincro.mjs        # la sincronización, con varios aparatos de mentira
 node movil/pruebas/sincro.mjs azar 1
 python movil/pruebas/sincro_app.py   # el ordenador y el móvil a la vez
+python movil/pruebas/pantallas.py 744 820 1180 1024   # iPad
+python movil/pruebas/ipad.py         # en un iPad: de pie, tumbado, al girarlo y a media pantalla
 python movil/pruebas/safari.py       # en el motor de Safari (antes: playwright install webkit, y «caminos.py copia»)
 ```
 

@@ -1,7 +1,7 @@
 {
   "name": "VITRINA",
   "short_name": "VITRINA",
-  "description": "Tus webs, a quién escribir hoy y cómo va cada venta. Todo se guarda en tu móvil.",
+  "description": "Tus webs, a quién escribir hoy y cómo va cada venta. Todo se guarda en tu móvil o tableta.",
   "lang": "es",
   "start_url": "./",
   "scope": "./",

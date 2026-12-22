@@ -1,9 +1,11 @@
 """Recorre todas las pantallas y ventanas en los tres tamaños y avisa de lo cortado, montado o demasiado pequeño.
-Uso: python movil/pruebas/pantallas.py [360|390|430] [dark|light]"""
+Uso: python movil/pruebas/pantallas.py [360|390|430|744|820|1180|1024] [dark|light]"""
 import sys
 from comun import *
 
-TAM = {'360': (360, 740), '390': (390, 844), '430': (430, 932)}
+TAM = {'360': (360, 740), '390': (390, 844), '430': (430, 932),
+       # iPad: mini de pie, normal de pie y tumbado, Pro de pie
+       '744': (744, 1133), '820': (820, 1180), '1180': (1180, 820), '1024': (1024, 1366)}
 cuales = [a for a in sys.argv[1:] if a in TAM] or ['390']
 tema = 'light' if 'light' in sys.argv else 'dark'
 
@@ -25,7 +27,7 @@ with sync_playwright() as pw:
 
         def mira(nombre, foto=True):
             global total
-            pg.wait_for_timeout(250)
+            pg.wait_for_timeout(250 if TAM[t][0] < 700 else 520)
             mal = m.js(MIRA)
             total += len(mal)
             for x in mal[:14]:
