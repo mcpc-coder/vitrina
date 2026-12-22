@@ -128,6 +128,9 @@ function vueloSvg(id, trazado, escala) {
       ${fijo ? '' : '<animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="0;1;1;0;0" keyTimes="0;0.08;0.78;0.86;1"/>'}
     </g></g>`;
 }
+// Apartados de la lista: cada uno empieza en su primer pueblo. Lo que no es de aquí va aparte.
+const FUERA = new Set(['Caribe']);
+const apartadoDe = (k) => (FUERA.has(k) ? 'Fuera de España' : k === 'Sevilla' ? 'Andalucía' : k === 'Otros' ? 'Otros' : 'Madrid y alrededores');
 function mapaSvg(d) {
   const Y = MAPA_DY;
   const N = {
@@ -143,8 +146,8 @@ function mapaSvg(d) {
     Getafe: { x: 238, y: 328, r: 22, lx: 0, chico: 1 },
     'Torrejón de Ardoz': { x: 312, y: 150, r: 22, lx: 0, chico: 1 },
     'Alcalá de Henares': { x: 320, y: 296, r: 22, lx: 0, chico: 1 },
-    Sevilla: { x: 310, y: 766, r: 22, lx: 0, chico: 1 },
-    Caribe: { x: 318, y: 436, r: 22, lx: 0, chico: 1 },
+    Sevilla: { x: 200, y: 572 + Y, r: 30, lx: 1 },
+    Caribe: { x: 318, y: 426, r: 22, lx: 0, chico: 1 },
     Pinto: { x: 150, y: 108 + Y, r: 38, lx: 1 },
     Valdemoro: { x: 158, y: 232 + Y, r: 44, lx: 1 },
     Ciempozuelos: { x: 258, y: 352 + Y, r: 36, lx: 0 },
@@ -184,10 +187,10 @@ function mapaSvg(d) {
       <text class="detalle" x="${tx}" y="${ny + (n.chico ? 15 : 17)}" text-anchor="${anchor}">${esc(det)}</text>
     </g>`;
   };
-  const a4 = `M214 240 C214 300 150 ${Y + 2} 150 ${Y + 44} C150 ${Y + 62} 149 ${Y + 84} 150 ${Y + 108} C153 ${Y + 150} 160 ${Y + 190} 158 ${Y + 232} C155 ${Y + 290} 157 ${Y + 342} 164 ${Y + 392} C168 ${Y + 430} 174 ${Y + 455} 176 ${Y + 478} C178 ${Y + 505} 185 ${Y + 526} 192 ${Y + 546}`;
+  const a4 = `M214 240 C214 300 150 ${Y + 2} 150 ${Y + 44} C150 ${Y + 62} 149 ${Y + 84} 150 ${Y + 108} C153 ${Y + 150} 160 ${Y + 190} 158 ${Y + 232} C155 ${Y + 290} 157 ${Y + 342} 164 ${Y + 392} C168 ${Y + 430} 174 ${Y + 455} 176 ${Y + 478} C178 ${Y + 510} 192 ${Y + 540} 200 ${Y + 572}`;
   const a6 = 'M214 240 C190 214 156 178 130 150 C110 120 100 64 62 64';
   const a1 = 'M214 240 V64';
-  return `<svg class="mapa-svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="22 2 336 ${Y + 558}" role="img" aria-label="Madrid y sus alrededores: A-6, A-1, A-2 a Alcalá de Henares, A-5 a Móstoles, A-42 a Fuenlabrada y el corredor de la A-4 de Pinto a Aranjuez. Al Caribe, en avión desde Madrid">
+  return `<svg class="mapa-svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="22 2 336 ${Y + 616}" role="img" aria-label="Madrid y sus alrededores: A-6, A-1, A-2 a Alcalá de Henares, A-5 a Móstoles, A-42 a Fuenlabrada y el corredor de la A-4 de Pinto a Aranjuez y Sevilla. Al Caribe, en avión desde Madrid">
     <text class="rumbo" x="66" y="19" text-anchor="middle">A CORUÑA ↖</text>
     <text class="rumbo" x="214" y="19" text-anchor="middle">BURGOS ↑</text>
     <path class="ramal" d="M130 150 C104 152 84 166 62 180"/>
@@ -210,8 +213,9 @@ function mapaSvg(d) {
     <g class="escudo"><rect x="228" y="132" width="40" height="22" rx="5"/><text x="248" y="148" text-anchor="middle">A-1</text></g>
     <g class="escudo"><rect x="166" y="${Y + 156}" width="40" height="22" rx="5"/><text x="186" y="${Y + 172}" text-anchor="middle">A-4</text></g>
     <text class="ramal-txt" x="212" y="${Y + 306}">M-404</text>
-    <text class="rumbo" x="268" y="${Y + 552}" text-anchor="middle">ANDALUCÍA ↓</text>
-    ${d.keys.includes('Caribe') ? vueloSvg('vuelo-plano', 'M263 254 C288 292 264 350 284 384 C290 396 296 404 302 414', 0.8) : ''}
+    <text class="rumbo" x="246" y="${Y + 544}">ANDALUCÍA</text>
+    ${d.keys.includes('Caribe') ? '<rect class="marco" x="277" y="388" width="79" height="104" rx="12"/><text class="rumbo" x="316" y="505" text-anchor="middle">FUERA DE ESPAÑA</text>' : ''}
+    ${d.keys.includes('Caribe') ? vueloSvg('vuelo-plano', 'M263 254 C288 292 264 350 284 384 C289 392 295 397 301 404', 0.8) : ''}
     ${d.keys.map(nodo).join('')}
   </svg>`;
 }
@@ -306,14 +310,14 @@ const SITIO = {
   Getafe: [-0.8, 0.1],
   'Torrejón de Ardoz': [-1.0, -1.9],
   'Alcalá de Henares': [0.55, -2.0],
-  Sevilla: [5.0, 1.95],
+  Sevilla: [5.5, 0.35],
   Caribe: [3.9, 2.5],
   Madrid: [-2.15, -0.1],
   Pinto: [0.5, 0.1],
   Valdemoro: [1.8, 0.35],
   Ciempozuelos: [3.2, -1.1],
-  Aranjuez: [4.75, 0.15],
-  Otros: [5.6, -1.6],
+  Aranjuez: [4.3, 0.15],
+  Otros: [4.6, -1.75],
 };
 const CAJA = [-7.2, -2.6, 14.4, 7.2]; // x, z, ancho y fondo del plano
 let planoHecho = '';
@@ -348,7 +352,7 @@ function pintaPlano(ks) {
     g.strokeStyle = 'rgba(255,255,255,.42)';
     g.stroke();
   };
-  const A4 = ['Madrid', 'Getafe', 'Pinto', 'Valdemoro', [3.1, 0.5], 'Aranjuez', [6.9, 0.5]];
+  const A4 = ['Madrid', 'Getafe', 'Pinto', 'Valdemoro', [3.05, 0.45], 'Aranjuez', 'Sevilla'];
   via(A4, 9);
   via(['Madrid', 'Pozuelo de Alarcón', 'Las Rozas', [-7, 1.5]], 7);
   via(['Madrid', [-3.4, -0.55], 'Alcobendas', [-7, -1.0]], 7);
@@ -361,7 +365,7 @@ function pintaPlano(ks) {
   // Plazas: un disco limpio donde se apilan las webs.
   for (const k of ks) {
     const [x, z] = SITIO[k];
-    const suelto = k === 'Otros' || k === 'Caribe' || k === 'Sevilla'; // fuera del mapa: sin carretera y a trazos (al Caribe se llega en avión)
+    const suelto = k === 'Otros' || k === 'Caribe'; // fuera del mapa: sin carretera y a trazos (al Caribe se llega en avión)
     const r = (k === 'Madrid' ? 0.74 : 0.56) * E;
     g.globalCompositeOperation = 'destination-out';
     g.fillStyle = '#000';
@@ -390,13 +394,24 @@ function pintaPlano(ks) {
     g.fillText(t, 0, 1);
     g.restore();
   };
-  letra('A-4', 3.4, 0.45, -0.1);
+  // «Fuera de España», en su propio recuadro.
+  if (ks.includes('Caribe')) {
+    const [x, z] = SITIO.Caribe;
+    g.beginPath();
+    g.roundRect(X(x - 0.95), Z(z - 0.8), 1.9 * E, 2.15 * E, 40);
+    g.strokeStyle = 'rgba(255,255,255,.3)';
+    g.setLineDash([14, 12]);
+    g.stroke();
+    g.setLineDash([]);
+    letra('Fuera de España', x, z - 0.8, 0, 0.42);
+  }
+  letra('A-4', 3.05, 0.45, -0.05);
   letra('A-2', 1.75, -2.1, -0.1);
   letra('A-6', -4.4, 0.95, 0.02);
   letra('A-1', -3.55, -0.57, 0.12);
   letra('M-404', 2.47, -0.32, -0.8, 0.4);
   letra('← Norte', -6.3, 0.35, 0, 0.36);
-  letra('Andalucía →', 6.1, 1.0, 0, 0.36);
+  letra('Andalucía', 5.5, -0.5, 0, 0.36);
   Escena.plano(c, CAJA);
 }
 // El vuelo Madrid–Caribe: un arco por encima del plano.
@@ -509,9 +524,11 @@ function renderZonas() {
     : `Ocupación por zonas\u00a0· ${plural(tot.webs, 'web hecha', 'webs hechas')}\u00a0· aún no ha llegado el estudio de prospectos, así que solo se cuentan tus webs`;
 
   const filas = d.keys
-    .map((k) => {
+    .map((k, i) => {
       const z = d.st[k];
-      return `<button class="pueblo-fila" data-act="zona-open" data-pueblo="${k}">
+      const ap = apartadoDe(k);
+      const cab = !i || apartadoDe(d.keys[i - 1]) !== ap ? `<h3 class="pueblo-grupo">${ap}</h3>` : '';
+      return `${cab}<button class="pueblo-fila" data-act="zona-open" data-pueblo="${k}">
         <span class="pf-nombre ${(MAPA_CORTO[k] || k).length > 12 ? 'largo' : ''}" title="${esc(k)}">${esc(MAPA_CORTO[k] || k)}${icon('chev')}</span>
         <span class="pf-n"><b>${d.hay ? z.pros : '—'}</b></span>
         <span class="pf-n"><b>${d.hay ? z.sinWeb : '—'}</b></span>
