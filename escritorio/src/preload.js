@@ -11,6 +11,8 @@ const INVOKE = new Set([
   // visto bueno, publicación en Cloudflare y mejoras
   'web:aprobar', 'web:desaprobar', 'cf:estado', 'cf:login', 'cf:login-cancel', 'cf:logout', 'cf:publicar', 'cf:cancelar',
   'cf:recomprobar', 'cf:borrar', 'cf:registro', 'cf:probar', 'cf:onboarding', 'mejora:crear', 'mejora:retirar', 'mejora:abrir', 'mejoras:leer',
+  // sincronización
+  'sincro:conectar', 'sincro:ya', 'sincro:quitar', 'sincro:web',
   // VITRINA 2
   'minis', 'portada', 'texturas', 'textura', 'ventana:tema', 'ventana:completa', 'web:reaprobar', 'web:viendo',
 ]);

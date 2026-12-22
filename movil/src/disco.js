@@ -13,6 +13,7 @@ const Disco = (() => {
   const sucios = new Set(); // rutas cambiadas
   const nuevos = new Set(); // contenidos sin guardar
   const sobran = new Set(); // contenidos que quizá ya no use nadie
+  const apartados = new Set(); // contenidos guardados que aún no se han colocado
   let serie = 0;
 
   // ---------------------------------------------------------------- path
@@ -310,7 +311,7 @@ const Disco = (() => {
     await viva();
     const usados = new Set([...nodos.values()].map((x) => x.i).filter(Boolean));
     const ks = await pide(tienda('datos').getAllKeys());
-    const fuera = ks.filter((k) => !usados.has(k));
+    const fuera = ks.filter((k) => !usados.has(k) && !apartados.has(k));
     if (fuera.length) await tx((_n, d) => fuera.forEach((k) => d.delete(k)));
   }
   const exacto = (u) => (u.byteOffset === 0 && u.byteLength === u.buffer.byteLength ? u.buffer : u.slice().buffer);
@@ -364,6 +365,7 @@ const Disco = (() => {
   async function apartar(lista) {
     await viva();
     const out = lista.map((x) => ({ ruta: n(x.ruta), nodo: { i: nuevoId(), s: x.datos.length, m: x.mtime || Date.now() }, datos: x.datos }));
+    out.forEach((x) => apartados.add(x.nodo.i));
     await tx((_n, dd) => out.forEach((x) => dd.put(exacto(x.datos), x.nodo.i)));
     return out.map(({ ruta, nodo }) => ({ ruta, nodo }));
   }

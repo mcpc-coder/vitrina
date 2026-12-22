@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, shell, webContents, clipboard, Menu, net, nativeImage, nativeTheme, powerMonitor } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, webContents, clipboard, Menu, net, nativeImage, nativeTheme, powerMonitor, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { Library } = require('./library');
@@ -13,6 +13,7 @@ const mejoras = require('./mejoras');
 const { Estado } = require('./estado');
 const { Miniaturas } = require('./miniaturas');
 const aprendizaje = require('./aprendizaje');
+const { Sincro } = require('./sincro');
 
 app.setName('VITRINA');
 app.setPath('userData', process.env.VITRINA_DATA || path.join(app.getPath('appData'), 'VITRINA'));
@@ -350,6 +351,7 @@ function ogHostDe(p) {
 
 function state() {
   return {
+    sincro: sincro ? sincro.resumen() : null,
     ideas: lib.data.ideas,
     libraryDir: lib.root,
     projects: lib.data.projects.map((p) => {
@@ -525,7 +527,88 @@ function firstRun() {
   content = new Content(lib, (id, q) => urlFor(id, q));
   content.ensure();
   lib.save();
+  sincro = new Sincro(casaSincro);
+  lib.alGuardar = () => sincro.tocado();
+  sincro.marca();
 }
+
+// ---------- sincronización con el móvil ----------
+// Lo propio de Windows: dónde se guarda cada cosa. La lógica está en sincro.js, la misma que en el móvil.
+let sincro = null;
+const PROPIOS = { estado: () => path.join(app.getPath('userData'), 'sincro.json'), clave: () => path.join(app.getPath('userData'), 'sincro-clave.bin') };
+const casaSincro = {
+  // En las pruebas, un GitHub de mentira.
+  api: TEST ? process.env.VITRINA_GITHUB || 'http://127.0.0.1:9' : '',
+  lib: () => lib,
+  // Una VITRINA de prueba nunca toca el buzón de verdad.
+  buzon: () => (hayBuzon() && !(TEST && path.resolve(buzonDir()).toLowerCase() === BUZON_DE_SERIE.toLowerCase()) ? buzonDir() : ''),
+  prospectos() {
+    const b = this.buzon();
+    if (!b) return '';
+    const l = [path.join(b, '_sistema', 'prospectos.json'), path.join(b, '_sistema', 'taller', 'prospeccion', 'hoja.json')];
+    return l.find((f) => fs.existsSync(f)) || l[0];
+  },
+  fetch: (u, o) => net.fetch(u, o),
+  leer(k) {
+    const b = fs.readFileSync(PROPIOS[k]());
+    // La clave se guarda cifrada por Windows: solo la abre este usuario en este ordenador.
+    return k === 'clave' ? safeStorage.decryptString(b) : b.toString('utf8');
+  },
+  escribir(k, x) {
+    const f = PROPIOS[k]();
+    if (x == null) return fs.rmSync(f, { force: true });
+    if (k === 'clave' && !safeStorage.isEncryptionAvailable()) throw new Error('Windows no deja guardar la clave cifrada en este ordenador.');
+    fs.writeFileSync(f + '.tmp', k === 'clave' ? safeStorage.encryptString(x) : x);
+    fs.renameSync(f + '.tmp', f);
+  },
+  ocupada: (id) => !!(lib._syncs && lib._syncs.has(id)),
+  async preparar(id, archivos) {
+    const tmp = path.join(lib.websDir, `.nuevo-${id}-${Date.now()}`);
+    for (const f of archivos) {
+      const to = path.join(tmp, ...f.rel.split('/'));
+      await fs.promises.mkdir(path.dirname(to), { recursive: true });
+      await fs.promises.writeFile(to, f.datos);
+    }
+    return () => lib.swapIn(tmp, lib.webDir(id));
+  },
+  // Quitada en otro aparato: aquí sus archivos van a la papelera de Windows.
+  quitarWeb(p) {
+    const dir = lib.webDir(p.id);
+    publicador.cancelar(p.id);
+    delete vistas[p.id];
+    lib.removeProject(p.id);
+    if (fs.existsSync(dir)) {
+      const fuera = path.join(lib.root, 'quitadas', `${p.slug}-${Date.now()}`);
+      fs.mkdirSync(path.dirname(fuera), { recursive: true });
+      fs.renameSync(dir, fuera);
+      shell.trashItem(fuera).catch(() => {}); // si no se puede, se queda en «quitadas»
+    }
+    fs.rmSync(lib.coverPath(p.id), { force: true });
+    if (minis) minis.quita(p.id);
+  },
+  // Antes del primer cambio de cada día que llega de fuera, una copia de los datos (se guardan siete).
+  copia(archivo = lib.file) {
+    const dir = path.join(lib.root, 'copias');
+    const base = path.basename(archivo, '.json');
+    const d = new Date();
+    const f = path.join(dir, `${base}-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`);
+    if (fs.existsSync(f) || !fs.existsSync(archivo)) return;
+    fs.mkdirSync(dir, { recursive: true });
+    fs.copyFileSync(archivo, f);
+    const viejas = fs.readdirSync(dir).filter((n) => n.startsWith(base + '-')).sort().slice(0, -7);
+    for (const n of viejas) fs.rmSync(path.join(dir, n), { force: true });
+  },
+  hecho({ archivos }) {
+    leerMejoras();
+    const r = buzon.leerProspectos(buzonDir());
+    if (r.changed) prospectos = r.data;
+    pushState();
+    if (archivos.length) send('synced', archivos);
+  },
+  cambia: () => pushState(),
+  guardado: async () => {},
+};
+
 
 function uniquePath(dir, name) {
   const ext = path.extname(name);
@@ -577,6 +660,7 @@ function createWindow() {
   win.webContents.on('render-process-gone', () => (uiReady = false));
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   win.on('focus', () => {
+    if (sincro && Date.now() - (sincro.ultima || 0) > 8000) sincro.ya().catch(() => {});
     if (Date.now() - lastSync > 15000) syncAll();
     else if ([leerMejoras(), leerCriterio()].some(Boolean)) pushState(); // esto se relee siempre al volver a la ventana
     // La sesión de Cloudflare se vuelve a mirar de vez en cuando (puede caducar o cerrarse desde fuera).
@@ -671,11 +755,23 @@ app.whenReady().then(async () => {
   setInterval(() => {
     if (win && !win.isDestroyed() && win.isVisible() && !win.isMinimized()) syncAll();
   }, 60000);
+  // El móvil, aunque la ventana esté minimizada: preguntar si hay algo nuevo cuesta muy poco.
+  sincro.ya().catch(() => {});
+  setInterval(() => sincro.ya().catch(() => {}), 45000);
 });
 
 app.on('window-all-closed', () => app.quit());
+// Si falta algo por mandar al móvil, se manda antes de cerrar (ocho segundos como mucho; si no, al abrir otra vez).
+let despedida = false;
+app.on('before-quit', (e) => {
+  if (despedida || !sincro || !sincro.activo || !(sincro.pendiente || sincro.enMarcha)) return;
+  e.preventDefault();
+  despedida = true;
+  Promise.race([sincro.ya().catch(() => {}), wait(8000)]).then(() => app.quit());
+});
 // Al cerrar no se deja ningún wrangler a medias.
-app.on('before-quit', () => {
+app.on('before-quit', (e) => {
+  if (e.defaultPrevented) return;
   try {
     publicador.cancelarTodo();
     cf.cancelarTodo();
@@ -698,6 +794,12 @@ const handle = (ch, fn) =>
       return { ok: false, error: e.message || String(e), cambios: vivo.sacar() };
     }
   });
+
+// ---------- sincronización con el móvil ----------
+handle('sincro:conectar', (x) => sincro.conectar(x || {}));
+handle('sincro:ya', () => sincro.ya({ manual: true }));
+handle('sincro:quitar', () => sincro.quitar());
+handle('sincro:web', (que) => abrir.url(que === 'clave' ? 'https://github.com/settings/personal-access-tokens/new?name=VITRINA&description=Sincronizar+VITRINA&contents=write&expires_in=365' : 'https://github.com/new?name=vitrina-datos&visibility=private'));
 
 handle('state', () => vivo.completo());
 
@@ -1127,12 +1229,14 @@ handle('mejora:crear', (pedido) => {
   }
   const r = mejoras.crear(buzonDir(), { alcance, web, texto: pedido && pedido.texto, imagenes: pedido && pedido.imagenes });
   leerMejoras({ avisar: false });
+  sincro.pronto();
   pushState();
   return r.id;
 });
 handle('mejora:retirar', (id, retirada = true) => {
   mejoras.retirar(buzonDir(), id, retirada !== false);
   leerMejoras({ avisar: false });
+  sincro.pronto();
   pushState();
 });
 handle('mejora:abrir', (id) => abrir.path(id ? mejoras.carpetaDe(buzonDir(), id) : mejoras.dirDe(buzonDir())));

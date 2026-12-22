@@ -20,7 +20,7 @@ for (const f of readdirSync(join(esc, 'renderer')).filter((n) => /\.(js|css)$/.t
 cpSync(join(esc, 'renderer/fonts'), join(sale, 'fonts'), { recursive: true });
 
 // Datos: los módulos del escritorio, envueltos para que se carguen en el navegador
-const modulos = ['ventas', 'estado', 'library', 'buzon', 'mejoras', 'aprendizaje'].map((m) => `Modulos[${JSON.stringify(m)}] = function (module, exports, require, Buffer) {\n${lee(esc, m + '.js')}\n};`);
+const modulos = ['ventas', 'estado', 'library', 'buzon', 'mejoras', 'aprendizaje', 'limpia', 'sincro'].map((m) => `Modulos[${JSON.stringify(m)}] = function (module, exports, require, Buffer) {\n${lee(esc, m + '.js')}\n};`);
 writeFileSync(join(sale, 'nucleo.js'), [lee(mov, 'zip.js'), lee(mov, 'disco.js'), ...modulos, lee(mov, 'puerta.js')].join('\n;\n'));
 
 // Lo propio del móvil

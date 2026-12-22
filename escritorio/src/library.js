@@ -254,6 +254,7 @@ class Library {
       try {
         fs.renameSync(tmp, this.file);
         this._escrito = txt;
+        if (this.alGuardar) this.alGuardar(); // sincronización
         break;
       } catch (e) {
         if (i >= 8 || !['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) throw e;

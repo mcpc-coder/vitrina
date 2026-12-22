@@ -985,7 +985,7 @@ function ajustesModal(ir = '') {
   const op = (attr, lista, cur) => lista.map(([k, l]) => `<button type="button" data-${attr}="${k}" class="${cur === k ? 'on' : ''}">${l}</button>`).join('');
   modal({
     title: 'Ajustes',
-    sub: 'Aspecto, Cloudflare, mensajes y buzón.',
+    sub: 'Aspecto, móvil, Cloudflare, mensajes y buzón.',
     wide: true,
     foco: false,
     body: `
@@ -995,6 +995,8 @@ function ajustesModal(ir = '') {
         <div class="field"><span>3D</span><div class="seg-field" id="a-cal">${op('cal', [['auto', 'Automático'], ['completa', 'Completo'], ['ligera', 'Ligero'], ['plana', 'Sin 3D']], st.calidad || 'auto')}</div></div>
       </div>
       <p class="hint" id="a-cal-txt"></p>
+      <div class="sect" id="a-sincro">Móvil y ordenador a la vez</div>
+      <div class="files-box cf-box" id="sincro-box"></div>
       <div class="sect" id="a-cf">Cloudflare · publicar las webs</div>
       <div class="files-box cf-box" id="cf-box"></div>
       <label class="field"><span>Dirección que abre «Abrir Cloudflare» (para subir a mano o borrar webs)</span><input data-f="cloudflareUrl" value="${esc(st.cloudflareUrl || '')}" placeholder="${esc(def.cloudflareUrl || '')}" spellcheck="false"></label>
@@ -1021,6 +1023,8 @@ function ajustesModal(ir = '') {
     foot: `<button class="btn ghost" data-cancel>Cancelar</button><button class="btn primary" data-save>Guardar</button>`,
     onMount(el, close) {
       cfBoxMount($('#cf-box', el));
+      sincroBoxMount($('#sincro-box', el));
+      if (ir === 'sincro') setTimeout(() => $('#a-sincro', el).scrollIntoView({ block: 'start' }), 60);
       if (ir === 'cf') setTimeout(() => $('#a-cf', el).scrollIntoView({ block: 'start' }), 60);
       const seg = (sel, attr, fn) =>
         $$(`${sel} button`, el).forEach(

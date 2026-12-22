@@ -731,8 +731,9 @@ ajustesModal = function () {
     foco: false,
     clase: 'ajustes',
     body: `
+      <div class="sect">Móvil y ordenador a la vez</div>
+      <div class="files-box cf-box" id="sincro-box"></div>
       <div class="sect">Tus datos</div>
-      <p class="hint fuerte">Todo se guarda solo en este móvil. <b>El móvil y el ordenador no se ponen al día solos:</b> lo que cambies en uno no aparece en el otro.</p>
       <div class="apila">
         <button class="btn grande" data-copia>${icon('subir')}Guardar copia</button>
         <button class="btn grande" data-trae>${icon('download')}Recuperar copia o traer datos</button>
@@ -753,6 +754,7 @@ ajustesModal = function () {
       <label class="field"><span>Dirección que abre «Abrir Cloudflare»</span><input data-f="cloudflareUrl" type="url" value="${esc(st.cloudflareUrl || '')}" placeholder="${esc(def.cloudflareUrl || '')}" spellcheck="false" autocapitalize="off"></label>`,
     foot: '<button class="btn ghost" data-cancel>Cerrar</button><button class="btn primary" data-save>Guardar</button>',
     onMount(el, close) {
+      sincroBoxMount($('#sincro-box', el));
       const seg = (sel, attr, fn) =>
         $$(`${sel} button`, el).forEach(
           (b) =>
@@ -805,13 +807,14 @@ function bienvenida() {
   const def = (S.settings && S.settings.plantillaMensaje) || '';
   modal({
     title: 'Esta es tu VITRINA',
-    sub: 'Lo que escribas se queda en este móvil. No va a ningún sitio.',
+    sub: 'Lo que escribas se queda en este móvil, salvo que lo conectes con tu ordenador.',
     foco: false,
     clase: 'bienvenida',
     body: `
       ${instalada() ? '' : `<div class="files-box aviso-caja"><b>Instálala antes de meter datos</b><p>${comoInstalar()}${esIphone ? ' Luego ábrela desde su icono: lo que guardes aquí, en Safari, no aparece en la app instalada.' : ''}</p></div>`}
-      <button type="button" class="btn grande" data-trae>${icon('download')}Traer mi VITRINA del ordenador</button>
-      <p class="hint">Si la traes, vienen también tu nombre y tus mensajes. Si empiezas de cero, rellena esto:</p>
+      <button type="button" class="btn grande" data-conecta>${icon('link')}Conectar con mi ordenador</button>
+      <button type="button" class="btn grande" data-trae>${icon('download')}Traer mi VITRINA desde un archivo</button>
+      <p class="hint">Conectado, los dos se ponen al día solos. Si la traes, vienen también tu nombre y tus mensajes. Si empiezas de cero, rellena esto:</p>
       <label class="field"><span>Tu nombre (o vuestros nombres)</span><input data-n maxlength="80" autocomplete="off"></label>
       <label class="field"><span>Cómo te presentas a los negocios · {URL} se cambia por la dirección de su web</span><textarea data-m rows="6">${esc(def)}</textarea></label>`,
     foot: '<button class="btn primary grande" data-ok>Empezar</button>',
@@ -819,6 +822,10 @@ function bienvenida() {
       $('[data-trae]', el).onclick = () => {
         close();
         traerModal();
+      };
+      $('[data-conecta]', el).onclick = () => {
+        close();
+        ajustesModal();
       };
       $('[data-ok]', el).onclick = () => {
         const mensaje = $('[data-m]', el).value.trim();
