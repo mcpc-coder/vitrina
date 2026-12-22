@@ -1,0 +1,41 @@
+# DATOS DEL DUEÑO: nada de esto se sube nunca. Este repositorio es público.
+vitrina.json
+vitrina*.json
+**/biblioteca/
+**/fichas/
+**/prospectos*.json
+**/mejoras/
+**/aprendizaje/
+**/_turnos/
+**/_para subir a Cloudflare/
+**/_sistema/
+MENSAJES DE HOY.html
+**/taller/webs/
+ficha.json
+ficha-*.json
+research/
+*.zip
+backup-*
+copia-vitrina*
+
+# claves
+.env
+.env.*
+*.pem
+*.key
+*token*
+credentials*
+.wrangler/
+
+# lo que se genera
+node_modules/
+publicado/
+dist/
+__pycache__/
+*.pyc
+*.log
+*.tmp
+*.bak
+*.asar
+capturas/
+.pruebas/

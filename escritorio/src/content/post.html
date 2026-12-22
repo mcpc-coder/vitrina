@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<style>
+  :root { --papel:#F2EADB; --tinta:#141110; --rojo:#FF4F1F; --gris:#8D8273; }
+  * { box-sizing:border-box; margin:0; }
+  html, body { width:1080px; height:1350px; overflow:hidden; background:var(--papel); }
+  body { font-family:'Barlow', sans-serif; -webkit-font-smoothing:antialiased; }
+  .lienzo { position:relative; width:1080px; height:1350px; overflow:hidden; }
+  .cuadrado { height:1080px; }
+
+  /* cabecera común */
+  .cab { position:absolute; left:64px; right:64px; top:56px; display:flex; align-items:center; justify-content:space-between; }
+  .marca { display:flex; align-items:center; gap:16px; font:700 32px/1 'Barlow Condensed'; letter-spacing:.16em; text-transform:uppercase; }
+  .mini { width:46px; height:40px; position:relative; }
+  .mini i { position:absolute; left:0; bottom:0; width:36px; height:30px; border:3.5px dashed currentColor; border-radius:5px; }
+  .mini b { position:absolute; right:0; top:0; width:22px; height:22px; border-radius:50%; background:var(--rojo); }
+  .arroba { font:500 27px/1 'Barlow'; opacity:.62; }
+  .pie { position:absolute; left:64px; right:64px; bottom:54px; display:flex; justify-content:space-between; font:500 25px/1 'Barlow'; opacity:.62; }
+
+  .titular { font:700 160px/.86 'Barlow Condensed'; text-transform:uppercase; letter-spacing:-.005em; }
+
+  /* ---------- perfil ---------- */
+  .perfil { background:var(--papel); }
+  .perfil .hueco { position:absolute; left:207px; top:402px; width:510px; height:430px; border:22px dashed var(--tinta); border-radius:34px; }
+  .perfil .bola { position:absolute; left:524px; top:249px; width:350px; height:350px; border-radius:50%; background:var(--rojo); }
+
+  /* ---------- manifiesto ---------- */
+  .manifiesto { background:var(--tinta); color:var(--papel); }
+  .manifiesto .titular { position:absolute; left:64px; top:190px; right:40px; }
+  .manifiesto .caja { display:inline-block; border:7px dashed var(--rojo); border-radius:18px; padding:8px 22px 0 18px; margin-top:16px; color:var(--rojo); }
+  .tres { position:absolute; left:64px; right:64px; top:800px; display:grid; grid-template-columns:repeat(3,1fr); gap:26px; }
+  .tres figure { display:flex; flex-direction:column; gap:16px; }
+  .tres .img { aspect-ratio:16/10; border-radius:14px; overflow:hidden; background:#2a2520; box-shadow:0 0 0 2px rgba(242,234,219,.12); }
+  .tres img { width:100%; height:100%; object-fit:cover; object-position:top center; display:block; }
+  .tres figcaption { font:600 30px/1.1 'Barlow'; }
+  .tres figcaption span { color:var(--rojo); }
+</style>
+</head>
+<body>
+<div id="raiz"></div>
+<script>
+  const esc = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  function fuentes(base) {
+    const f = [['Barlow', 400, 'barlow-400'], ['Barlow', 500, 'barlow-500'], ['Barlow', 600, 'barlow-600'], ['Barlow Condensed', 700, 'barlow-condensed-700']];
+    return Promise.all(f.map(([fam, w, file]) => {
+      const ff = new FontFace(fam, `url(${base}/${file}.woff2)`, { weight: String(w) });
+      document.fonts.add(ff);
+      return ff.load();
+    }));
+  }
+  const cab = (d) => `<div class="cab"><div class="marca"><span class="mini"><i></i><b></b></span>webs</div><div class="arroba">@${esc(d.handle)}</div></div>`;
+  const img = (src) => (src ? `<img src="${src}">` : '');
+
+  const PLANTILLAS = {
+    perfil: () => `<div class="lienzo cuadrado perfil"><div class="hueco"></div><div class="bola"></div></div>`,
+
+    manifiesto: (d) => `<div class="lienzo manifiesto">${cab(d)}
+      <div class="titular">Webs para negocios de la<br><span class="caja">zona.</span></div>
+      <div class="tres">
+        ${(d.webs || []).map((w) => `<figure><div class="img">${img(w.img)}</div><figcaption>${esc(w.nombre)}</figcaption></figure>`).join('')}
+      </div>
+      <div class="pie"><span>Diseño y código</span><span>Encargos por privado</span></div>
+    </div>`,
+  };
+
+  window.pintar = async (d) => {
+    await fuentes(d.fonts);
+    document.getElementById('raiz').innerHTML = PLANTILLAS[d.template](d);
+    if (d.template === 'perfil') document.documentElement.style.height = document.body.style.height = '1080px';
+    await Promise.all([...document.images].map((i) => (i.complete ? null : new Promise((r) => { i.onload = i.onerror = r; }))));
+    await Promise.all([...document.images].map((i) => i.decode().catch(() => {})));
+    await document.fonts.ready;
+    return true;
+  };
+</script>
+</body>
+</html>

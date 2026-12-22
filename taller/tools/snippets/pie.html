@@ -1,0 +1,14 @@
+<!-- pie.html · Nota de propuesta obligatoria (BRIEF §4). Va dentro del <footer>, último párrafo, letra pequeña
+     pero con contraste ≥ 4.5:1 sobre el fondo del pie. Rellena los {…} con datos reales del research.md;
+     la fecha es la del día en que se tomaron los datos. Sin JS: es texto fijo. -->
+<p class="pie-nota">Propuesta de web preparada por {Tu nombre} para {Nombre exacto del negocio}. No es todavía su web oficial. Datos tomados de {su ficha de Google (horario, reseñas y fotos), su Instagram @{usuario} y su carta} el {fecha}.</p>
+
+<!-- Ejemplo completo (dice qué dato sale de qué fuente):
+<p class="pie__nota">Propuesta de web preparada por {Tu nombre} para Bar Ejemplo. No es todavía su web oficial: es una demo para enseñársela. Datos tomados el {fecha} de su ficha de Google (horario, carta, atributos y reseñas), de su carta impresa y de su Instagram @usuario (menús de Navidad). Fotos publicadas por el propio negocio en Google Maps. Las citas de reseñas son literales.</p>
+-->
+
+<style>
+  /* deja sitio a la barra fija del móvil para que no tape la nota */
+  .pie-nota{font-size:.86rem;line-height:1.55;max-width:70ch;margin:28px 0 0;padding-top:18px;border-top:1px solid currentColor;border-top-color:color-mix(in srgb,currentColor 18%,transparent);opacity:.85}
+  @media (max-width:959px){footer{padding-bottom:calc(96px + env(safe-area-inset-bottom))}}
+</style>

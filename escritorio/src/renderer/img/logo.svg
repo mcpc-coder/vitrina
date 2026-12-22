@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="fondo" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2A2119"/>
+      <stop offset="1" stop-color="#110E0B"/>
+    </linearGradient>
+    <radialGradient id="luz" cx="128" cy="96" r="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FF7A45" stop-opacity=".34"/>
+      <stop offset=".55" stop-color="#FF5B2E" stop-opacity=".08"/>
+      <stop offset="1" stop-color="#FF5B2E" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="pieza" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FF7440"/>
+      <stop offset="1" stop-color="#F0461E"/>
+    </linearGradient>
+    <clipPath id="hueco"><path d="M78 206V120a50 50 0 0 1 100 0v86z"/></clipPath>
+  </defs>
+  <rect width="256" height="256" rx="58" fill="url(#fondo)"/>
+  <rect x="1.5" y="1.5" width="253" height="253" rx="56.5" fill="none" stroke="#FFFFFF" stroke-opacity=".07" stroke-width="3"/>
+  <!-- luz dentro de la vitrina -->
+  <g clip-path="url(#hueco)"><rect x="60" y="60" width="136" height="150" fill="url(#luz)"/></g>
+  <!-- la pieza expuesta: una web -->
+  <rect x="96" y="128" width="64" height="62" rx="9" fill="url(#pieza)"/>
+  <rect x="96" y="128" width="64" height="15" rx="9" fill="#FFFFFF" fill-opacity=".16"/>
+  <circle cx="107" cy="135.5" r="3.4" fill="#1A140F" fill-opacity=".55"/>
+  <circle cx="117" cy="135.5" r="3.4" fill="#1A140F" fill-opacity=".55"/>
+  <circle cx="127" cy="135.5" r="3.4" fill="#1A140F" fill-opacity=".55"/>
+  <rect x="106" y="153" width="44" height="6" rx="3" fill="#1A140F" fill-opacity=".38"/>
+  <rect x="106" y="165" width="30" height="6" rx="3" fill="#1A140F" fill-opacity=".38"/>
+  <!-- el arco de la vitrina y el estante -->
+  <path d="M70 206V120a58 58 0 0 1 116 0v86" fill="none" stroke="#F4EBDD" stroke-width="16"/>
+  <path d="M46 206h164" fill="none" stroke="#F4EBDD" stroke-width="16" stroke-linecap="round"/>
+</svg>

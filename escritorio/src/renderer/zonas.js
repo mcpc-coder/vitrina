@@ -1,0 +1,620 @@
+'use strict';
+// Zonas: cuánto hay hecho en cada pueblo y qué negocio sería el siguiente.
+// Solo define funciones y tablas; usa las utilidades de app.js, ventas.js y la escena 3D.
+
+function zonasData() {
+  const pros = ((S.prospectos && S.prospectos.prospectos) || []).map((x) => ({ ...x }));
+  const webs = S.projects;
+  // cruce prospecto ↔ web por nombre normalizado (o por el campo «prospecto» de la ficha)
+  const idx = new Map();
+  const put = (k, p) => {
+    if (!k) return;
+    if (!idx.has(k)) idx.set(k, []);
+    if (!idx.get(k).includes(p)) idx.get(k).push(p);
+  };
+  for (const p of webs) {
+    put(normTxt(p.name), p);
+    put(normTxt(String(p.client || '').split('·')[0]), p);
+    put(normTxt(sale(p).prospecto), p);
+  }
+  const matched = new Map(); // web.id → prospecto
+  // 1.ª pasada: mismo nombre (o el «prospecto» que diga la ficha).
+  for (const x of pros) {
+    x.pk = puebloKey(x.pueblo);
+    x.nk = normTxt(x.negocio);
+    // En Madrid, la zona es el distrito (normalizado: «Cdad. Lineal» → Ciudad Lineal).
+    x.distrito = x.pk === 'Madrid' ? distritoDe(x.zona) : '';
+    const cands = idx.get(x.nk) || [];
+    const w = cands.find((p) => puebloKey(sale(p).pueblo) === x.pk && !matched.has(p.id)) || cands.find((p) => !sale(p).pueblo && !matched.has(p.id)) || null;
+    x.w = w;
+    if (w) matched.set(w.id, x);
+  }
+  // 2.ª pasada: en el estudio los nombres vienen más largos.
+  // Se acepta si un nombre contiene al otro con palabras enteras y los dos son del mismo pueblo.
+  const dentro = (a, b) => a.length >= 6 && (' ' + b + ' ').includes(' ' + a + ' ');
+  for (const x of pros) {
+    if (x.w || !x.nk) continue;
+    let best = null;
+    let bestLen = 0;
+    for (const p of webs) {
+      if (matched.has(p.id) || !sale(p).pueblo || puebloKey(sale(p).pueblo) !== x.pk) continue;
+      for (const k of [normTxt(p.name), normTxt(String(p.client || '').split('·')[0])]) {
+        if (!k) continue;
+        const len = dentro(k, x.nk) ? k.length : dentro(x.nk, k) ? x.nk.length : 0;
+        if (len > bestLen) {
+          best = p;
+          bestLen = len;
+        }
+      }
+    }
+    if (best) {
+      x.w = best;
+      matched.set(best.id, x);
+    }
+  }
+  // El nivel (alta/media/baja) se mide dentro de cada zona: Madrid y sus municipios por un lado, el corredor de la A-4 por otro,
+  // para que los porcentajes de Madrid no apaguen los de los pueblos de siempre.
+  const grupoProb = (k) => (ZONA_MADRID.has(k) ? 'madrid' : 'a4');
+  const maxG = {};
+  for (const x of pros) maxG[grupoProb(x.pk)] = Math.max(maxG[grupoProb(x.pk)] || 0, x.prob || 0);
+  for (const x of pros) {
+    const w = x.w;
+    const maxProb = maxG[grupoProb(x.pk)] || 0;
+    x.sinWeb = normTxt(x.web) === 'no tiene';
+    x.comprobar = normTxt(x.web) === 'comprobar';
+    x.fuera = /descartad|no interesad/i.test(x.estado || '');
+    x.demo = w ? 'web' : /^(hecha|enviada)$/i.test(x.demo || '') ? x.demo : '';
+    x.nivel = x.prob == null ? 'nd' : maxProb > 0 && x.prob >= maxProb * 0.66 ? 'alta' : maxProb > 0 && x.prob >= maxProb * 0.33 ? 'media' : 'baja';
+  }
+  const keys = [...PUEBLOS, 'Otros'];
+  const st = {};
+  for (const k of keys) st[k] = { key: k, pros: 0, sinWeb: 0, cubiertos: 0, comprobar: 0, webs: 0, enviadas: 0, respuestas: 0, vendidas: 0, lista: [], websLista: [] };
+  for (const x of pros) {
+    const z = st[x.pk];
+    z.pros++;
+    if (x.sinWeb) z.sinWeb++;
+    // Avance: negocios sin web propia que ya tienen su web hecha en VITRINA.
+    if (x.sinWeb && x.w) z.cubiertos++;
+    if (x.comprobar) z.comprobar++;
+    z.lista.push(x);
+  }
+  for (const p of webs) {
+    const x = matched.get(p.id);
+    const k = sale(p).pueblo ? puebloKey(sale(p).pueblo) : x ? x.pk : 'Otros';
+    const z = st[k];
+    z.webs++;
+    z.websLista.push(p);
+    const f = fechasDe(p);
+    if (f.enviada) z.enviadas++;
+    if (f.respondio) z.respuestas++;
+    if (etapaDe(p) === 'vendida') z.vendidas++;
+  }
+  const maxWebs = Math.max(1, ...keys.map((k) => st[k].webs));
+  for (const k of keys) {
+    const z = st[k];
+    z.pct = z.sinWeb ? Math.min(1, z.cubiertos / z.sinWeb) : null;
+    z.fill = z.pct != null ? z.pct : pros.length ? (z.webs ? 0.4 : 0) : (z.webs / maxWebs) * 0.6;
+    z.lista.sort((a, b) => (b.prob ?? -1) - (a.prob ?? -1));
+  }
+  // Primero los que seguro que no tienen web; los dudosos, detrás. Después, por probabilidad.
+  const duda = (x) => (x.seguro === 0 ? 2 : x.seguro === 1 ? 1 : 0);
+  const mejores = (list) =>
+    list
+      .filter((x) => x.sinWeb && !x.demo && !x.fuera)
+      .sort((a, b) => duda(a) - duda(b) || (b.prob ?? -1) - (a.prob ?? -1) || (b.seguro ?? 0) - (a.seguro ?? 0))
+      .slice(0, 10);
+  return { pros, st, keys, matched, mejores, hay: pros.length > 0 };
+}
+
+// Mapa: Madrid arriba, de donde salen la A-6 (Pozuelo y Las Rozas, con la M-503 a Majadahonda), la M-513
+// (Boadilla), la A-1 (Alcobendas y La Moraleja) y la A-4 de siempre hacia Pinto, Valdemoro, Ciempozuelos y Aranjuez.
+// El corredor es el de antes bajado DY unidades: mismas formas y mismas distancias.
+const MAPA_DY = 300;
+const MAPA_CORTO = { 'Pozuelo de Alarcón': 'Pozuelo', 'Boadilla del Monte': 'Boadilla' };
+// Cabeceras de «Sector por pueblo»: con guion blando para que quepan diez columnas en una ventana estrecha.
+const REJILLA_CAB = { Majadahonda: 'Majada\u00ADhonda', Ciempozuelos: 'Ciempo\u00ADzuelos', Valdemoro: 'Valde\u00ADmoro', Aranjuez: 'Aran\u00ADjuez', Fuenlabrada: 'Fuenla\u00ADbrada' };
+// Madrid y sus municipios: «Sector por pueblo» les da su propia escala de color.
+const ZONA_MADRID = new Set(['Madrid', 'Pozuelo de Alarcón', 'Majadahonda', 'Las Rozas', 'Boadilla del Monte', 'Alcobendas']);
+function mapaSvg(d) {
+  const Y = MAPA_DY;
+  const N = {
+    Madrid: { x: 214, y: 240, r: 50, lx: 1 },
+    'Pozuelo de Alarcón': { x: 130, y: 150, r: 22, lx: 0, chico: 1 },
+    Majadahonda: { x: 62, y: 180, r: 22, lx: 0, chico: 1 },
+    'Las Rozas': { x: 62, y: 64, r: 22, lx: 0, chico: 1 },
+    'Boadilla del Monte': { x: 62, y: 300, r: 22, lx: 0, chico: 1 },
+    Alcobendas: { x: 214, y: 64, r: 22, lx: 1, chico: 1 },
+    Fuenlabrada: { x: 62, y: 384, r: 22, lx: 0, chico: 1 },
+    Pinto: { x: 150, y: 108 + Y, r: 38, lx: 1 },
+    Valdemoro: { x: 158, y: 232 + Y, r: 44, lx: 1 },
+    Ciempozuelos: { x: 258, y: 352 + Y, r: 36, lx: 0 },
+    Aranjuez: { x: 176, y: 478 + Y, r: 38, lx: -1 },
+    Otros: { x: 62, y: 352 + Y, r: 27, lx: 0 },
+  };
+  const nodo = (k, i) => {
+    const n = N[k];
+    const z = d.st[k];
+    const lam = n.r; // longitud de onda
+    let ola = `M${n.x - 2 * n.r} ${n.y - n.r}`;
+    for (let j = 0; j < 4; j++) ola += ` q${lam / 4} -3.2 ${lam / 2} 0 t${lam / 2} 0`;
+    ola += ` V${n.y + n.r * 3 + 8} H${n.x - 2 * n.r} Z`;
+    const ty = ((1 - z.fill) * 2 * n.r).toFixed(1);
+    // Con prospectos pero todos con web propia y sin webs hechas: «—», no «0 webs».
+    const todosConWeb = z.pct == null && z.pros && !z.webs;
+    const val = z.pct != null ? Math.round(z.pct * 100) + '%' : todosConWeb ? '—' : String(z.webs);
+    const sub = z.pct != null ? `${z.cubiertos} de ${z.sinWeb}` : todosConWeb ? 'con web' : z.webs === 1 ? 'web' : 'webs';
+    const lado = n.lx;
+    const sep = n.chico ? 12 : 16;
+    const tx = lado > 0 ? n.x + n.r + sep : lado < 0 ? n.x - n.r - sep : n.x;
+    const anchor = lado > 0 ? 'start' : lado < 0 ? 'end' : 'middle';
+    const ny = lado ? n.y - 4 : n.y + n.r + (n.chico ? 19 : 24);
+    const det = d.hay ? `${z.pros} ${z.pros === 1 ? 'prospecto' : 'prospectos'}` : `${z.webs} ${z.webs === 1 ? 'web hecha' : 'webs hechas'}`;
+    // Sin ningún prospecto ni web: se ve, pero apagado.
+    const apagado = !z.pros && !z.webs && k !== 'Otros';
+    const cls = ['nodo', k === 'Otros' ? 'otros' : '', n.chico ? 'chico' : '', apagado ? 'apagado' : '', z.fill > 0 ? '' : 'vacio'].filter(Boolean).join(' ');
+    return `<g class="${cls}" data-act="zona-open" data-pueblo="${esc(k)}" tabindex="0" role="button" aria-label="${esc(k)}" style="--ty:${ty}px;--full:${2 * n.r + 6}px;--lam:${lam}px;--d:${200 + i * 110}ms">
+      <clipPath id="clip-${i}"><circle cx="${n.x}" cy="${n.y}" r="${n.r}"/></clipPath>
+      <circle class="halo" cx="${n.x}" cy="${n.y}" r="${n.r + (n.chico ? 5 : 7)}"/>
+      <circle class="base" cx="${n.x}" cy="${n.y}" r="${n.r}"/>
+      <g clip-path="url(#clip-${i})"><g class="nivel"><path class="ola" d="${ola}"/></g></g>
+      <circle class="aro" cx="${n.x}" cy="${n.y}" r="${n.r}"/>
+      <text class="pct" x="${n.x}" y="${n.y + (n.chico ? 3 : 5)}" text-anchor="middle">${esc(val)}</text>
+      <text class="pct-sub" x="${n.x}" y="${n.y + (n.chico ? 13 : 20)}" text-anchor="middle">${esc(sub)}</text>
+      <text class="nombre" x="${tx}" y="${ny}" text-anchor="${anchor}">${esc((MAPA_CORTO[k] || k).toUpperCase())}</text>
+      <text class="detalle" x="${tx}" y="${ny + (n.chico ? 15 : 17)}" text-anchor="${anchor}">${esc(det)}</text>
+    </g>`;
+  };
+  const a4 = `M214 240 C214 300 150 ${Y + 2} 150 ${Y + 44} C150 ${Y + 62} 149 ${Y + 84} 150 ${Y + 108} C153 ${Y + 150} 160 ${Y + 190} 158 ${Y + 232} C155 ${Y + 290} 157 ${Y + 342} 164 ${Y + 392} C168 ${Y + 430} 174 ${Y + 455} 176 ${Y + 478} C178 ${Y + 505} 185 ${Y + 526} 192 ${Y + 546}`;
+  const a6 = 'M214 240 C190 214 156 178 130 150 C110 120 100 64 62 64';
+  const a1 = 'M214 240 V64';
+  return `<svg class="mapa-svg" viewBox="22 2 336 ${Y + 558}" role="img" aria-label="Madrid y sus alrededores: A-6, A-1, A-42 a Fuenlabrada y el corredor de la A-4 de Pinto a Aranjuez">
+    <text class="rumbo" x="66" y="19" text-anchor="middle">A CORUÑA ↖</text>
+    <text class="rumbo" x="214" y="19" text-anchor="middle">BURGOS ↑</text>
+    <path class="ramal" d="M130 150 C104 152 84 166 62 180"/>
+    <text class="ramal-txt" x="74" y="152">M-503</text>
+    <path class="ramal" d="M170 252 C130 258 96 280 62 300"/>
+    <text class="ramal-txt" x="100" y="254">M-513</text>
+    <path class="ramal" d="M184 280 C150 304 96 330 62 384"/>
+    <text class="ramal-txt" x="104" y="324">A-42</text>
+    <path class="via fina" d="${a6}"/><path class="via-eje" d="${a6}"/>
+    <path class="via fina" d="${a1}"/><path class="via-eje" d="${a1}"/>
+    <path class="via" d="${a4}"/>
+    <path class="via-eje" d="${a4}"/>
+    <path class="ramal" d="M157 ${Y + 296} C192 ${Y + 298} 222 ${Y + 326} 258 ${Y + 352}"/>
+    <g class="escudo"><rect x="122" y="94" width="40" height="22" rx="5"/><text x="142" y="110" text-anchor="middle">A-6</text></g>
+    <g class="escudo"><rect x="228" y="132" width="40" height="22" rx="5"/><text x="248" y="148" text-anchor="middle">A-1</text></g>
+    <g class="escudo"><rect x="92" y="${Y + 156}" width="40" height="22" rx="5"/><text x="112" y="${Y + 172}" text-anchor="middle">A-4</text></g>
+    <text class="ramal-txt" x="212" y="${Y + 306}">M-404</text>
+    <text class="rumbo" x="268" y="${Y + 552}" text-anchor="middle">ANDALUCÍA ↓</text>
+    ${d.keys.map(nodo).join('')}
+  </svg>`;
+}
+
+function barra(z) {
+  if (z.pct == null) return `<div class="avance sin"><i style="width:0"></i></div><small>${z.webs ? 'sin estudio' : '—'}</small>`;
+  return `<div class="avance"><i style="width:${Math.round(z.pct * 100)}%"></i></div><small>${Math.round(z.pct * 100)} %</small>`;
+}
+
+let prosConPueblo = false;
+function prospectoRow(x, i) {
+  const w = x.w;
+  const nota = x.nota ? `★ ${esc(String(x.nota).replace('.', ','))}${x.resenas ? ` · ${esc(x.resenas)} reseñas` : ''}` : x.resenas ? `${esc(x.resenas)} reseñas` : '';
+  const webTag = x.sinWeb ? (x.seguro === 3 ? '<span class="tag no" title="Comprobado a fondo">Sin web, seguro</span>' : '<span class="tag no">Sin web</span>') : /comprobar/i.test(x.web) ? '<span class="tag duda">Web por comprobar</span>' : x.web ? '<span class="tag si">Tiene web</span>' : '';
+  const demo = w
+    ? `<button class="btn small" data-act="venta" title="Abrir sus datos de venta">${icon('eye')}Demo · ${esc(ETAPAS[etapaDe(w)].label)}</button>`
+    : x.demo
+      ? `<span class="tag demo">Demo ${esc(x.demo.toLowerCase())}</span>`
+      : x.sinWeb
+        ? `<button class="btn small ghost" data-act="pros-copy" data-txt="${esc(x.negocio + (x.pueblo ? ', ' + x.pueblo : ''))}" title="Copiar nombre y pueblo para encargar su web">${icon('copy')}Sin demo</button>`
+        : '';
+  return `<article class="pros ${w ? 'con-demo' : ''}" ${w ? `data-id="${w.id}"` : ''} style="animation-delay:${Math.min(i, 14) * 30}ms">
+    <div class="prob ${x.nivel}" title="Probabilidad de venta"><b>${x.prob == null ? '–' : Math.round(x.prob * 100)}</b><small>%</small></div>
+    <div class="pros-main">
+      <h3>${esc(x.negocio)}${x.prioridad ? `<span class="pri pri-${esc(x.prioridad.toLowerCase())}">${esc(x.prioridad)}</span>` : ''}</h3>
+      <p class="client">${[prosConPueblo || x.pk === 'Otros' ? x.pueblo : '', x.pk === 'Madrid' ? x.distrito || 'Sin distrito' : '', x.sector, x.pk === 'Madrid' ? '' : x.zona, x.direccion].filter(Boolean).map(esc).join(' · ')}${x.zonaCara ? ' <span class="cara" title="Zona cara según el estudio">zona cara</span>' : ''}</p>
+      ${x.porque || x.gancho ? `<p class="gancho" ${x.porque && x.gancho ? `title="${esc(x.gancho)}"` : ''}>${esc(x.porque || x.gancho)}</p>` : ''}
+    </div>
+    <div class="pros-datos">
+      ${nota ? `<span>${nota}</span>` : ''}
+      ${x.telefono ? `<span>${icon(x.tipoTelefono === 'fijo' ? 'call' : 'wa')}${esc(telBonito(x.telefono))}${x.tipoTelefono === 'fijo' ? ' (fijo)' : ''}</span>` : ''}
+      ${x.estado ? `<span class="estado">${esc(x.estado)}</span>` : ''}
+    </div>
+    <div class="pros-fin">${webTag}${demo}</div>
+  </article>`;
+}
+
+// Panel de barras por barrio o distrito de un pueblo: negocios sin web y webs hechas.
+// zonaDe pasa la zona apuntada a su nombre (en Madrid, al distrito). Con max: los N con más negocios y «y N más».
+function zonasPanel(d, pueblo, { zonaDe, sin, max = 0 }) {
+  const z = d.st[pueblo];
+  if (!z) return '';
+  const grupos = new Map();
+  const g = (zona) => {
+    const name = zonaDe(zona || '');
+    const k = normTxt(name) || '~';
+    if (!grupos.has(k)) grupos.set(k, { nombre: name || sin, pros: 0, sinWeb: 0, webs: 0, cara: false });
+    return grupos.get(k);
+  };
+  for (const x of z.lista) {
+    const b = g(x.zona);
+    b.pros++;
+    if (x.sinWeb) b.sinWeb++;
+    if (x.zonaCara) b.cara = true;
+  }
+  for (const p of z.websLista) {
+    const x = d.matched.get(p.id);
+    g(sale(p).zona || (x ? x.zona : '')).webs++;
+  }
+  let lista = [...grupos.values()].sort((a, b) => b.sinWeb + b.webs - (a.sinWeb + a.webs) || b.pros - a.pros);
+  if (!lista.length) return '';
+  let resto = 0;
+  if (max && lista.length > max) {
+    resto = lista.length - max;
+    lista = lista.slice(0, max);
+  }
+  const maxB = Math.max(1, ...lista.map((b) => Math.max(b.sinWeb, b.webs)));
+  const html = lista
+    .map(
+      (b) => `<div class="barrio">
+        <span class="b-nombre"><span class="b-txt" title="${esc(b.nombre)}">${esc(b.nombre)}</span>${b.cara ? '<span class="cara" title="Algún negocio de este distrito está en zona cara">€</span>' : ''}</span>
+        <span class="b-barra"><i class="b-sin" style="width:${(b.sinWeb / maxB) * 100}%"></i><i class="b-webs" style="width:${(b.webs / maxB) * 100}%"></i></span>
+        <span class="b-n">${d.hay ? `${b.sinWeb} sin web · ` : ''}<b>${b.webs}</b> ${b.webs === 1 ? 'hecha' : 'hechas'}</span>
+      </div>`
+    )
+    .join('');
+  return `<div class="barrios-lista">${html}</div>${resto ? `<p class="b-resto">y ${resto} más</p>` : ''}<p class="leyenda"><i class="b-sin"></i>negocios sin web<i class="b-webs"></i>webs hechas</p>`;
+}
+
+// ---------------------------------------------------------------- el plano en 3D
+// El norte queda a la izquierda: así la A-4 va de lado a lado, de Madrid a Aranjuez.
+// Cada web hecha es una placa apilada en su pueblo. [x, z]: x hacia el sur, z hacia el oeste (delante).
+const SITIO = {
+  'Las Rozas': [-5.35, 0.95],
+  Majadahonda: [-4.35, 2.45],
+  'Pozuelo de Alarcón': [-3.45, 1.0],
+  'Boadilla del Monte': [-2.2, 2.55],
+  Alcobendas: [-4.75, -0.75],
+  Fuenlabrada: [-0.75, 1.6],
+  Madrid: [-2.15, -0.1],
+  Pinto: [0.5, 0.1],
+  Valdemoro: [1.8, 0.35],
+  Ciempozuelos: [3.2, -1.1],
+  Aranjuez: [4.75, 0.15],
+  Otros: [0.95, 2.15],
+};
+const CAJA = [-7.2, -2.6, 14.4, 7.2]; // x, z, ancho y fondo del plano
+let planoHecho = false;
+function pintaPlano() {
+  if (planoHecho) return;
+  planoHecho = true;
+  const E = 150; // píxeles por unidad
+  const c = document.createElement('canvas');
+  c.width = CAJA[2] * E;
+  c.height = CAJA[3] * E;
+  const g = c.getContext('2d');
+  const X = (x) => (x - CAJA[0]) * E;
+  const Z = (z) => (z - CAJA[1]) * E;
+  g.lineCap = g.lineJoin = 'round';
+  // Cada carretera, por sus puntos: curva suave que pasa por ellos.
+  const via = (pts, an) => {
+    const p = pts.map((q) => (typeof q === 'string' ? SITIO[q] : q)).map(([x, z]) => [X(x), Z(z)]);
+    g.beginPath();
+    g.moveTo(...p[0]);
+    for (let i = 0; i < p.length - 1; i++) {
+      const a = p[i - 1] || p[i];
+      const b = p[i];
+      const d = p[i + 1];
+      const e = p[i + 2] || d;
+      g.bezierCurveTo(b[0] + (d[0] - a[0]) / 6, b[1] + (d[1] - a[1]) / 6, d[0] - (e[0] - b[0]) / 6, d[1] - (e[1] - b[1]) / 6, d[0], d[1]);
+    }
+    g.lineWidth = an * 3.4;
+    g.strokeStyle = 'rgba(255,255,255,.07)';
+    g.stroke();
+    g.lineWidth = an;
+    g.strokeStyle = 'rgba(255,255,255,.42)';
+    g.stroke();
+  };
+  const A4 = ['Madrid', [-0.9, 0.15], 'Pinto', 'Valdemoro', [3.1, 0.5], 'Aranjuez', [6.9, 0.5]];
+  via(A4, 9);
+  via(['Madrid', 'Pozuelo de Alarcón', 'Las Rozas', [-7, 1.5]], 7);
+  via(['Madrid', [-3.4, -0.55], 'Alcobendas', [-7, -1.0]], 7);
+  via(['Pozuelo de Alarcón', [-3.7, 1.7], 'Majadahonda'], 4);
+  via(['Madrid', [-1.4, 1.25], 'Boadilla del Monte'], 4);
+  via(['Valdemoro', [2.45, -0.3], 'Ciempozuelos'], 4);
+  via(['Madrid', [-1.3, 0.65], 'Fuenlabrada'], 4);
+  // Plazas: un disco limpio donde se apilan las webs.
+  for (const [k, [x, z]] of Object.entries(SITIO)) {
+    const r = (k === 'Madrid' ? 0.74 : 0.56) * E;
+    g.globalCompositeOperation = 'destination-out';
+    g.fillStyle = '#000';
+    g.beginPath();
+    g.arc(X(x), Z(z), r, 0, 7);
+    g.fill();
+    g.globalCompositeOperation = 'source-over';
+    g.strokeStyle = `rgba(255,255,255,${k === 'Otros' ? 0.22 : 0.4})`;
+    g.lineWidth = 2.5;
+    if (k === 'Otros') g.setLineDash([9, 9]);
+    g.stroke();
+    g.setLineDash([]);
+  }
+  const letra = (t, x, z, giro = 0, alfa = 0.5) => {
+    g.save();
+    g.translate(X(x), Z(z));
+    g.rotate(giro);
+    g.font = '600 27px "Mona Sans"';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const w = g.measureText(t).width + 22;
+    g.globalCompositeOperation = 'destination-out';
+    g.fillRect(-w / 2, -20, w, 40);
+    g.globalCompositeOperation = 'source-over';
+    g.fillStyle = `rgba(255,255,255,${alfa})`;
+    g.fillText(t, 0, 1);
+    g.restore();
+  };
+  letra('A-4', -0.75, 0.16, 0.06);
+  letra('A-6', -4.4, 0.95, 0.02);
+  letra('A-1', -3.55, -0.57, 0.12);
+  letra('M-404', 2.47, -0.32, -0.8, 0.4);
+  letra('← Norte', -6.3, 0.35, 0, 0.36);
+  letra('Andalucía →', 6.1, 1.0, 0, 0.36);
+  Escena.plano(c, CAJA);
+}
+const zonaMapa = (w, h) => ({ x: w * 0.02, y: h * 0.1, w: w * 0.96, h: h * 0.56 });
+const zonaPueblo = (w, h) => ({ x: w * 0.5, y: h * 0.05, w: w * 0.48, h: h * 0.5 });
+function escenaZonas(d, foco) {
+  const el = $('#z-rot');
+  const ks = d.keys.filter((k) => k !== 'Otros' || d.st[k].webs || d.st[k].pros);
+  const pueblos = ks.map((k) => ({ nombre: k, x: SITIO[k][0], z: SITIO[k][1], ids: d.st[k].websLista.filter((p) => p.mini).map((p) => p.id) }));
+  const [x, z] = foco ? SITIO[foco] : [0, 0];
+  const n = foco ? d.st[foco].webs : 0;
+  const alto = foco ? Math.max(1.5, n * 0.0235 + 1) : 0;
+  const cam = foco ? { fx: x, fz: z, an: 3.2, al: alto, yaw: 0.34, pit: 0.36, apagar: foco, zona: zonaPueblo } : { fx: -0.1, fz: 0.4, an: 12.4, al: 4.6, yaw: 0.06, pit: 0.6, apagar: null, zona: zonaMapa };
+  const op = { pueblos, ...cam };
+  const sig = JSON.stringify([foco, pueblos.map((p) => p.ids.length), S.v]);
+  if (Escena.cual === 'mapa' && ui.zSig === sig) return;
+  ui.zSig = sig;
+  pintaPlano();
+  Escena.vista('mapa', op);
+  if (!el) return;
+  trozo(
+    el,
+    ks
+      .map((k) => {
+        const s = d.st[k];
+        return `<button class="rotulo pueblo ${foco && foco !== k ? 'lejos' : ''} ${s.webs ? '' : 'vacio'}" data-act="zona-open" data-pueblo="${esc(k)}"><span><b>${esc(MAPA_CORTO[k] || k)}</b><small>${s.webs}<span class="largo"> ${s.webs === 1 ? 'web' : 'webs'}${s.pct == null ? '' : ` · ${Math.round(s.pct * 100)} %`}</span></small></span></button>`;
+      })
+      .join('')
+  );
+  const els = $$('.rotulo', el);
+  Escena.rotulos(ks.map((k, i) => ({ el: els[i], p: [SITIO[k][0], 0, SITIO[k][1] + (k === 'Madrid' ? 0.86 : 0.68)], dy: 4 })));
+  const mira = $('#z-mira');
+  if (!mira._oye) {
+    mira._oye = true;
+    const pueblo = (id) => ui.zPueblo.get(id);
+    Escena.escuchar(mira, {
+      vale: (id) => !!id,
+      encima: (id, e) => {
+        const k = id && pueblo(id);
+        const s = k && zonasMemo().st[k];
+        ponGlobo(s ? `<b>${esc(k)}</b><span>${plural(s.webs, 'web hecha', 'webs hechas')}${d.hay ? ` · ${s.sinWeb} negocios sin web` : ''}</span>` : '', e && e.clientX, e && e.clientY);
+      },
+      clic: (id) => {
+        if (!id) return;
+        if (ui.zona) return ACTIONS.preview(id);
+        ZONAS_ACTIONS['zona-open'](null, { dataset: { pueblo: pueblo(id) } });
+      },
+    });
+  }
+  ui.zPueblo = new Map(pueblos.flatMap((p) => p.ids.map((id) => [id, p.nombre])));
+}
+// El cruce del estudio con las webs es pesado: se hace una vez por cada cambio en los datos.
+let zMemo = null;
+function zonasMemo() {
+  if (!zMemo || zMemo.v !== S.v) zMemo = { v: S.v, d: zonasData() };
+  return zMemo.d;
+}
+
+const ZONAS_ACTIONS = {
+  'zona-open': (_id, b) => {
+    const k = b.dataset.pueblo;
+    if (ui.zona === k) return;
+    ui.zona = k;
+    ponGlobo('');
+    ui.animate = true;
+    main.scrollTop = 0;
+    render();
+  },
+  'zona-back': () => {
+    ui.zona = null;
+    ui.animate = true;
+    main.scrollTop = 0;
+    render();
+  },
+  'pros-copy': (_id, b) => copy(b.dataset.txt, 'Nombre copiado.'),
+  'buzon-open': () => run(() => V.call('buzon:open')),
+};
+
+const fechaEstudio = (t) => {
+  const ms = Date.parse(/^\d{4}-\d\d-\d\d$/.test(t) ? `${t}T12:00` : t);
+  return Number.isFinite(ms) ? `del ${fmtDia(ms)}` : t;
+};
+const botonProspectos = () => `<button class="btn small" data-act="buzon-open">${icon(V.movil ? 'download' : 'folder')}${V.movil ? 'Traer prospectos' : 'Abrir buzón'}</button>`;
+function renderZonas() {
+  const d = zonasMemo();
+  if (ui.zona && !d.st[ui.zona]) ui.zona = null;
+  if (ui.zona) return renderZonaDetalle(d, d.st[ui.zona]);
+  const tot = d.keys.reduce((a, k) => ({ pros: a.pros + d.st[k].pros, sinWeb: a.sinWeb + d.st[k].sinWeb, webs: a.webs + d.st[k].webs }), { pros: 0, sinWeb: 0, webs: 0 });
+  const sub = d.hay
+    ? `Ocupación de Madrid y su zona sur\u00a0· ${plural(tot.pros, 'prospecto', 'prospectos')} en el estudio${S.prospectos.actualizado ? ` (${fechaEstudio(S.prospectos.actualizado)})` : ''}\u00a0· ${tot.sinWeb} sin web propia\u00a0· ${plural(tot.webs, 'web hecha', 'webs hechas')}`
+    : `Ocupación de Madrid y su zona sur\u00a0· ${plural(tot.webs, 'web hecha', 'webs hechas')}\u00a0· aún no ha llegado el estudio de prospectos, así que solo se cuentan tus webs`;
+
+  const filas = d.keys
+    .map((k) => {
+      const z = d.st[k];
+      return `<button class="pueblo-fila" data-act="zona-open" data-pueblo="${k}">
+        <span class="pf-nombre ${(MAPA_CORTO[k] || k).length > 12 ? 'largo' : ''}" title="${esc(k)}">${esc(MAPA_CORTO[k] || k)}${icon('chev')}</span>
+        <span class="pf-n"><b>${d.hay ? z.pros : '—'}</b></span>
+        <span class="pf-n"><b>${d.hay ? z.sinWeb : '—'}</b></span>
+        <span class="pf-n hechas"><b>${z.webs}</b></span>
+        <span class="pf-n"><b>${z.enviadas}</b></span>
+        <span class="pf-n"><b>${z.respuestas}</b></span>
+        <span class="pf-n vend"><b>${z.vendidas}</b></span>
+        <span class="pf-barra">${barra(z)}</span>
+      </button>`;
+    })
+    .join('');
+
+  // Valdemoro por barrios y Madrid por distritos
+  const valdemoro = zonasPanel(d, 'Valdemoro', { zonaDe: (z) => z, sin: 'Sin barrio apuntado' });
+  const madrid = zonasPanel(d, 'Madrid', { zonaDe: distritoDe, sin: 'Sin distrito apuntado', max: 12 });
+
+  // rejilla sector × pueblo. Madrid y sus municipios por un lado y la A-4 (con Otros) por otro: cada zona
+  // pone sus 14 sectores con más negocios y su propia escala de color (si no, los 77 de Madrid taparían el corredor).
+  const grupo = (k) => (ZONA_MADRID.has(k) ? 'madrid' : 'a4');
+  const sect = new Map();
+  const sz = (name) => {
+    const k = normTxt(name) || '~';
+    if (!sect.has(k)) sect.set(k, { nombre: name ? name.charAt(0).toUpperCase() + name.slice(1) : 'Sin sector', c: Object.fromEntries(d.keys.map((x) => [x, { p: 0, w: 0 }])), total: 0, g: { madrid: 0, a4: 0 } });
+    return sect.get(k);
+  };
+  for (const x of d.pros) {
+    const s = sz(x.sector);
+    s.c[x.pk].p++;
+    s.total++;
+    s.g[grupo(x.pk)]++;
+  }
+  for (const k of d.keys)
+    for (const p of d.st[k].websLista) {
+      const x = d.matched.get(p.id);
+      const s = sz(x ? x.sector : sale(p).sector);
+      s.c[k].w++;
+      if (!x) {
+        s.total++;
+        s.g[grupo(k)]++;
+      }
+    }
+  const elegidos = new Set();
+  for (const g of ['a4', 'madrid'])
+    [...sect.values()]
+      .filter((s) => s.g[g])
+      .sort((a, b) => b.g[g] - a.g[g])
+      .slice(0, 14)
+      .forEach((s) => elegidos.add(s));
+  const sectores = [...sect.values()].filter((s) => elegidos.has(s)).sort((a, b) => b.total - a.total);
+  // Columnas: solo los pueblos con algún prospecto o web (con Madrid y sus municipios serían demasiadas).
+  const cols = d.keys.filter((k) => d.st[k].pros || d.st[k].webs);
+  const maxP = {};
+  for (const s of sectores) for (const k of cols) maxP[grupo(k)] = Math.max(maxP[grupo(k)] || 1, s.c[k].p);
+  const rejilla = sectores.length
+    ? `<div class="rejilla-caja"><table class="rejilla">
+        <thead><tr><th></th>${cols.map((k) => `<th title="${esc(k)}">${esc(REJILLA_CAB[k] || MAPA_CORTO[k] || k)}</th>`).join('')}</tr></thead>
+        <tbody>${sectores
+          .map(
+            (s) => `<tr><th>${esc(s.nombre)}</th>${cols
+              .map((k) => {
+                const c = s.c[k];
+                if (!c.p && !c.w) return '<td class="cero">·</td>';
+                return `<td style="--m:${Math.round(6 + (c.p / maxP[grupo(k)]) * 34)}%" title="${esc(`${s.nombre} en ${k}: ${c.p} prospectos, ${c.w} webs hechas`)}"><span class="rp">${d.hay ? c.p : ''}</span>${c.w ? `<span class="rw">${c.w}</span>` : ''}</td>`;
+              })
+              .join('')}</tr>`
+          )
+          .join('')}</tbody>
+      </table></div>`
+    : '<p class="bloque-vacio">Todavía no hay sectores que mostrar.</p>';
+
+  const top = d.mejores(d.pros);
+  prosConPueblo = true;
+  const tresD = Escena.hay3d;
+  pon(
+    `<section class="zonas ${tresD ? '' : 'plana'}">
+    ${
+      tresD
+        ? `<div class="escenario"><div class="mira" id="z-mira"></div><div class="rotulos" id="z-rot"></div>
+      <header class="z-cab"><div><h1>Zonas</h1><p class="sub">${esc(sub)}</p></div>${botonProspectos()}</header></div>`
+        : `<header class="z-cab"><div><h1>Zonas</h1><p class="sub">${esc(sub)}</p></div>${botonProspectos()}</header>`
+    }
+    <div class="z-bajo">
+      <div class="z-dos">
+        ${tresD ? '' : `<div class="mapa">${mapaSvg(d)}</div>`}
+        <div class="z-col">
+        <div class="panel pueblos">
+          <div class="panel-cab"><h2>Pueblo a pueblo</h2><p>${d.hay ? 'El avance son las webs hechas sobre los negocios sin web propia.' : 'Sin estudio todavía: solo se cuentan tus webs.'} Pulsa un pueblo para ver sus negocios.</p></div>
+          <div class="pueblo-cab"><span>Pueblo</span><span>Prospectos</span><span>Sin web</span><span>Hechas</span><span>Enviadas</span><span>Respuestas</span><span>Vendidas</span><span>Avance</span></div>
+          ${filas}
+        </div>
+        <div class="panel barrios distritos">
+          <div class="panel-cab"><h2>Madrid por distritos</h2><p>El distrito sale de la zona apuntada en el estudio o en la ficha. <span class="cara">€</span> distrito con negocios en zona cara.</p></div>
+          ${madrid || '<p class="bloque-vacio">Aún no hay negocios ni webs de Madrid.</p>'}
+        </div>
+        </div>
+        <div class="z-col">
+        ${
+          d.hay
+            ? `<div class="panel mejores"><div class="panel-cab"><h2>Siguientes mejores</h2><p>Los 10 negocios sin web propia y sin demo con más probabilidad: qué web hacer mañana.</p></div>
+            ${top.length ? `<div class="pros-lista">${top.map(prospectoRow).join('')}</div>` : '<p class="bloque-vacio">No queda ningún negocio sin web y sin demo en el estudio.</p>'}</div>`
+            : ''
+        }
+        <div class="panel barrios">
+          <div class="panel-cab"><h2>Valdemoro por barrios</h2><p>Los barrios son aproximados: salen de la dirección de cada negocio.</p></div>
+          ${valdemoro || '<p class="bloque-vacio">Aún no hay negocios ni webs de Valdemoro.</p>'}
+        </div>
+        </div>
+      </div>
+      <div class="panel"><div class="panel-cab"><h2>Sector por pueblo</h2><p>${d.hay ? 'En cada casilla: prospectos del estudio y, en negrita, webs hechas. El tono compara Madrid con Madrid y la A-4 con la A-4.' : 'Webs hechas por sector y pueblo.'}</p></div>${rejilla}</div>
+    </div>
+  </section>`,
+    { con3d: tresD }
+  );
+  if (tresD) escenaZonas(d, null);
+}
+
+function renderZonaDetalle(d, z) {
+  const tile = (v, label, cls = '') => `<div class="tile ${cls}"><b>${esc(v)}</b><span>${esc(label)}</span></div>`;
+  const top = d.mejores(z.lista);
+  const sueltas = z.websLista.filter((p) => !d.matched.has(p.id));
+  prosConPueblo = false;
+  const tresD = Escena.hay3d;
+  pon(
+    `<section class="zonas detalle ${tresD ? '' : 'plana'}">
+    <div class="escenario ${tresD ? '' : 'sin3d'}">
+      ${tresD ? '<div class="mira" id="z-mira"></div><div class="rotulos" id="z-rot"></div>' : ''}
+      <header class="z-cab">
+        <div>
+          <button class="btn small volver" data-act="zona-back" title="Volver (Esc)">${icon('back')}Todas las zonas</button>
+          <h1>${esc(z.key)}</h1>
+          <p class="sub">${d.hay ? `${plural(z.pros, 'prospecto', 'prospectos')} en el estudio\u00a0· ${z.sinWeb} sin web propia${z.comprobar ? `\u00a0· ${z.comprobar} por comprobar` : ''}\u00a0· ` : ''}${plural(z.webs, 'web hecha', 'webs hechas')}</p>
+        </div>
+      </header>
+      <div class="marcador siete">
+        ${tile(d.hay ? z.pros : '—', 'Prospectos')}
+        ${tile(d.hay ? z.sinWeb : '—', 'Sin web propia')}
+        ${tile(z.webs, 'Webs hechas', z.webs ? 'viva' : '')}
+        ${tile(z.enviadas, 'Enviadas')}
+        ${tile(z.respuestas, 'Respuestas')}
+        ${tile(z.vendidas, 'Vendidas', z.vendidas ? 'venta' : '')}
+        ${tile(z.pct == null ? '—' : Math.round(z.pct * 100) + ' %', 'Avance')}
+      </div>
+      <div class="chips pueblos-seg">${d.keys.filter((k) => k === z.key || d.st[k].pros || d.st[k].webs).map((k) => `<button data-act="zona-open" data-pueblo="${k}" class="chip ${k === z.key ? 'on' : ''}">${esc(MAPA_CORTO[k] || k)}<em>${d.st[k].webs}</em></button>`).join('')}</div>
+    </div>
+    <div class="z-bajo">
+    ${
+      d.hay
+        ? `<div class="panel mejores"><div class="panel-cab"><h2>Siguientes mejores</h2><p>Sin web propia, sin demo y con más probabilidad: qué web hacer mañana en ${esc(z.key)}.</p></div>
+          ${top.length ? `<div class="pros-lista">${top.map(prospectoRow).join('')}</div>` : '<p class="bloque-vacio">No queda ningún negocio sin web y sin demo aquí.</p>'}</div>
+        <div class="panel"><div class="panel-cab"><h2>Todos los prospectos</h2><p>Ordenados por probabilidad de venta.</p></div>
+          ${z.lista.length ? `<div class="pros-lista">${z.lista.map(prospectoRow).join('')}</div>` : '<p class="bloque-vacio">El estudio no tiene negocios de este pueblo.</p>'}</div>`
+        : ''
+    }
+    ${
+      sueltas.length || !d.hay
+        ? `<div class="panel"><div class="panel-cab"><h2>${d.hay ? 'Webs hechas que no están en el estudio' : 'Webs hechas'}</h2><p>${d.hay ? 'Tienen tarjeta en VITRINA pero su negocio no aparece en la lista de prospectos.' : 'Cuando llegue el estudio de prospectos se cruzarán por nombre.'}</p></div>
+          ${sueltas.length ? `<div class="filas">${sueltas.map((p) => `<article class="fila marcha" data-id="${p.id}">${miniCover(p)}<div class="quien"><h3><button class="nombre" data-act="venta">${esc(p.name)}</button></h3><p class="client">${esc(clienteDe(p))}</p></div>${etapaChip(p)}<div class="datos">${contactoHtml(p)}</div></article>`).join('')}</div>` : '<p class="bloque-vacio">Todavía no hay webs de este pueblo.</p>'}</div>`
+        : ''
+    }
+    </div>
+  </section>`,
+    { con3d: tresD }
+  );
+  if (tresD) escenaZonas(d, z.key);
+}
