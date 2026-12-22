@@ -30,7 +30,8 @@ function sincroBoxHtml() {
     <label class="field"><span>Clave de GitHub</span><input data-sin-token type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…"></label>
     <label class="field"><span>Contraseña de sincronización · la misma en todos los aparatos, 10 letras o más</span><input data-sin-pass type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
     <p class="hint">Apúntala: si se olvida, nadie puede recuperarla. Tus datos de este aparato no se pierden, pero habría que volver a conectar.</p>
-    <div class="row"><button type="button" class="btn small primary" data-sin="conectar">${icon('link')}Conectar</button></div>`;
+    <p class="cf-l mal" data-sin-mal role="alert" hidden><i></i><span></span></p>
+    <div class="row"><button type="button" class="btn small primary" data-sin="conectar">${icon('link')}Conectar</button><button type="button" class="btn small ghost" data-sin="ver">${icon('eye')}Ver lo escrito</button></div>`;
 }
 function sincroBoxRefresh() {
   const el = document.getElementById('sincro-box');
@@ -47,6 +48,12 @@ function sincroBoxMount(el) {
     if (!b || b.disabled) return;
     const que = b.dataset.sin;
     let t = null;
+    const mal = $('[data-sin-mal]', el);
+    if (que === 'ver') {
+      for (const i of [$('[data-sin-token]', el), $('[data-sin-pass]', el)]) i.type = i.type === 'password' ? 'text' : 'password';
+      return;
+    }
+    if (mal) mal.hidden = true;
     try {
       if (que === 'clave' || que === 'repo') return void (await V.call('sincro:web', que));
       if (que === 'quitar' && !(await confirmModal({ title: 'Dejar de sincronizar', text: 'Este aparato se queda con lo que tiene ahora y deja de recibir y mandar cambios. No se borra nada.', ok: 'Dejar de sincronizar' }))) return;
@@ -63,7 +70,12 @@ function sincroBoxMount(el) {
         toast('Todo al día.', 'ok');
       } else if (que === 'quitar') await V.call('sincro:quitar');
     } catch (x) {
-      toast(x.message, 'error', { ms: 9000 });
+      // Al conectar, el motivo se queda escrito junto al botón: así da tiempo a leerlo y corregirlo.
+      if (que === 'conectar' && mal && mal.isConnected) {
+        $('span', mal).textContent = x.message;
+        mal.hidden = false;
+        mal.scrollIntoView({ block: 'center' });
+      } else toast(x.message, 'error', { ms: 9000 });
     } finally {
       if (t) t.close();
       delete el.dataset.ocupada;

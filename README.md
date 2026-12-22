@@ -62,6 +62,7 @@ python movil/pruebas/escritorio.py
 node movil/pruebas/sincro.mjs        # la sincronización, con varios aparatos de mentira
 node movil/pruebas/sincro.mjs azar 1
 python movil/pruebas/sincro_app.py   # el ordenador y el móvil a la vez
+python movil/pruebas/safari.py       # en el motor de Safari (antes: playwright install webkit, y «caminos.py copia»)
 ```
 
 Para probar el escritorio sin tocar los datos de verdad: `VITRINA_DATA` y `VITRINA_BUZON` a carpetas de prueba, y `VITRINA_TEST=1`.

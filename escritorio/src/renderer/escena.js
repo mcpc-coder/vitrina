@@ -188,7 +188,7 @@ const Escena = (() => {
     for (const p of faltan) cargando.delete(p.id);
   }
   // Color medio de la portada (en luz lineal): el que tiene la placa mientras no llega su textura.
-  const cuadro = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true });
+  const cuadro = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
   function colorDe(b) {
     cuadro.drawImage(b, 0, 0, 1, 1);
     const d = cuadro.getImageData(0, 0, 1, 1).data;
