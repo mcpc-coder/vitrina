@@ -143,6 +143,7 @@ function mapaSvg(d) {
     Getafe: { x: 238, y: 328, r: 22, lx: 0, chico: 1 },
     'Torrejón de Ardoz': { x: 312, y: 150, r: 22, lx: 0, chico: 1 },
     'Alcalá de Henares': { x: 320, y: 296, r: 22, lx: 0, chico: 1 },
+    Sevilla: { x: 310, y: 766, r: 22, lx: 0, chico: 1 },
     Caribe: { x: 318, y: 436, r: 22, lx: 0, chico: 1 },
     Pinto: { x: 150, y: 108 + Y, r: 38, lx: 1 },
     Valdemoro: { x: 158, y: 232 + Y, r: 44, lx: 1 },
@@ -305,13 +306,14 @@ const SITIO = {
   Getafe: [-0.8, 0.1],
   'Torrejón de Ardoz': [-1.0, -1.9],
   'Alcalá de Henares': [0.55, -2.0],
+  Sevilla: [5.0, 1.95],
   Caribe: [3.9, 2.5],
   Madrid: [-2.15, -0.1],
   Pinto: [0.5, 0.1],
   Valdemoro: [1.8, 0.35],
   Ciempozuelos: [3.2, -1.1],
   Aranjuez: [4.75, 0.15],
-  Otros: [5.6, 2.6],
+  Otros: [5.6, -1.6],
 };
 const CAJA = [-7.2, -2.6, 14.4, 7.2]; // x, z, ancho y fondo del plano
 let planoHecho = '';
@@ -359,7 +361,7 @@ function pintaPlano(ks) {
   // Plazas: un disco limpio donde se apilan las webs.
   for (const k of ks) {
     const [x, z] = SITIO[k];
-    const suelto = k === 'Otros' || k === 'Caribe'; // fuera del mapa: sin carretera y a trazos (al Caribe se llega en avión)
+    const suelto = k === 'Otros' || k === 'Caribe' || k === 'Sevilla'; // fuera del mapa: sin carretera y a trazos (al Caribe se llega en avión)
     const r = (k === 'Madrid' ? 0.74 : 0.56) * E;
     g.globalCompositeOperation = 'destination-out';
     g.fillStyle = '#000';
@@ -503,8 +505,8 @@ function renderZonas() {
   if (ui.zona) return renderZonaDetalle(d, d.st[ui.zona]);
   const tot = d.keys.reduce((a, k) => ({ pros: a.pros + d.st[k].pros, sinWeb: a.sinWeb + d.st[k].sinWeb, webs: a.webs + d.st[k].webs }), { pros: 0, sinWeb: 0, webs: 0 });
   const sub = d.hay
-    ? `Ocupación de Madrid y su zona sur\u00a0· ${plural(tot.pros, 'prospecto', 'prospectos')} en el estudio${S.prospectos.actualizado ? ` (${fechaEstudio(S.prospectos.actualizado)})` : ''}\u00a0· ${tot.sinWeb} sin web propia\u00a0· ${plural(tot.webs, 'web hecha', 'webs hechas')}`
-    : `Ocupación de Madrid y su zona sur\u00a0· ${plural(tot.webs, 'web hecha', 'webs hechas')}\u00a0· aún no ha llegado el estudio de prospectos, así que solo se cuentan tus webs`;
+    ? `Ocupación por zonas\u00a0· ${plural(tot.pros, 'prospecto', 'prospectos')} en el estudio${S.prospectos.actualizado ? ` (${fechaEstudio(S.prospectos.actualizado)})` : ''}\u00a0· ${tot.sinWeb} sin web propia\u00a0· ${plural(tot.webs, 'web hecha', 'webs hechas')}`
+    : `Ocupación por zonas\u00a0· ${plural(tot.webs, 'web hecha', 'webs hechas')}\u00a0· aún no ha llegado el estudio de prospectos, así que solo se cuentan tus webs`;
 
   const filas = d.keys
     .map((k) => {
