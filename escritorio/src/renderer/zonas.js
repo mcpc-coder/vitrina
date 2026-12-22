@@ -117,6 +117,17 @@ const MAPA_CORTO = { 'Pozuelo de Alarcón': 'Pozuelo', 'Boadilla del Monte': 'Bo
 const REJILLA_CAB = { Majadahonda: 'Majada\u00ADhonda', Ciempozuelos: 'Ciempo\u00ADzuelos', Valdemoro: 'Valde\u00ADmoro', Aranjuez: 'Aran\u00ADjuez', Fuenlabrada: 'Fuenla\u00ADbrada' };
 // Madrid y sus municipios: «Sector por pueblo» les da su propia escala de color.
 const ZONA_MADRID = new Set(['Madrid', 'Pozuelo de Alarcón', 'Majadahonda', 'Las Rozas', 'Boadilla del Monte', 'Alcobendas']);
+// Al Caribe se va en avión: línea a trazos y un avión que la recorre (quieto a medio camino si se pide menos movimiento).
+const AVION = 'M14 0 C14 -1.3 12 -1.9 10 -1.9 L4.2 -1.9 L-2.2 -11 L-5 -11 L-1.8 -1.9 L-7.6 -1.7 L-10 -5 L-12 -5 L-10.6 0 L-12 5 L-10 5 L-7.6 1.7 L-1.8 1.9 L-5 11 L-2.2 11 L4.2 1.9 L10 1.9 C12 1.9 14 1.3 14 0 Z';
+function vueloSvg(id, trazado, escala) {
+  const fijo = quieto.matches;
+  const anda = fijo ? 'keyPoints="0.5;0.5" keyTimes="0;1"' : 'keyPoints="0;1;1" keyTimes="0;0.86;1"';
+  return `<g class="vuelo" aria-hidden="true"><path class="vuelo-via" id="${id}" d="${trazado}"/>
+    <g class="avion"><path d="${AVION}" transform="scale(${escala})"/>
+      <animateMotion dur="8s" repeatCount="indefinite" rotate="auto" calcMode="linear" ${anda}><mpath href="#${id}" xlink:href="#${id}"/></animateMotion>
+      ${fijo ? '' : '<animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="0;1;1;0;0" keyTimes="0;0.08;0.78;0.86;1"/>'}
+    </g></g>`;
+}
 function mapaSvg(d) {
   const Y = MAPA_DY;
   const N = {
@@ -129,7 +140,7 @@ function mapaSvg(d) {
     Móstoles: { x: 62, y: 384, r: 22, lx: 0, chico: 1 },
     Leganés: { x: 62, y: 470, r: 22, lx: 0, chico: 1 },
     Fuenlabrada: { x: 62, y: 556, r: 22, lx: 0, chico: 1 },
-    Getafe: { x: 256, y: 326, r: 22, lx: 0, chico: 1 },
+    Getafe: { x: 238, y: 328, r: 22, lx: 0, chico: 1 },
     'Torrejón de Ardoz': { x: 312, y: 150, r: 22, lx: 0, chico: 1 },
     'Alcalá de Henares': { x: 320, y: 296, r: 22, lx: 0, chico: 1 },
     Caribe: { x: 318, y: 436, r: 22, lx: 0, chico: 1 },
@@ -175,7 +186,7 @@ function mapaSvg(d) {
   const a4 = `M214 240 C214 300 150 ${Y + 2} 150 ${Y + 44} C150 ${Y + 62} 149 ${Y + 84} 150 ${Y + 108} C153 ${Y + 150} 160 ${Y + 190} 158 ${Y + 232} C155 ${Y + 290} 157 ${Y + 342} 164 ${Y + 392} C168 ${Y + 430} 174 ${Y + 455} 176 ${Y + 478} C178 ${Y + 505} 185 ${Y + 526} 192 ${Y + 546}`;
   const a6 = 'M214 240 C190 214 156 178 130 150 C110 120 100 64 62 64';
   const a1 = 'M214 240 V64';
-  return `<svg class="mapa-svg" viewBox="22 2 336 ${Y + 558}" role="img" aria-label="Madrid y sus alrededores: A-6, A-1, A-2 a Alcalá de Henares, A-5 a Móstoles, A-42 a Fuenlabrada y el corredor de la A-4 de Pinto a Aranjuez">
+  return `<svg class="mapa-svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="22 2 336 ${Y + 558}" role="img" aria-label="Madrid y sus alrededores: A-6, A-1, A-2 a Alcalá de Henares, A-5 a Móstoles, A-42 a Fuenlabrada y el corredor de la A-4 de Pinto a Aranjuez. Al Caribe, en avión desde Madrid">
     <text class="rumbo" x="66" y="19" text-anchor="middle">A CORUÑA ↖</text>
     <text class="rumbo" x="214" y="19" text-anchor="middle">BURGOS ↑</text>
     <path class="ramal" d="M130 150 C104 152 84 166 62 180"/>
@@ -186,7 +197,7 @@ function mapaSvg(d) {
     <text class="ramal-txt" x="104" y="324">A-5</text>
     <path class="ramal" d="M190 284 C160 330 104 370 102 430 C100 450 84 464 62 470 M102 430 C106 480 100 540 62 556"/>
     <text class="ramal-txt" x="100" y="364">A-42</text>
-    <path class="ramal" d="M236 284 L256 326"/>
+    <path class="ramal" d="M228 284 L238 328"/>
     <path class="ramal" d="M250 205 C275 185 290 165 312 150 C350 160 354 250 320 296"/>
     <text class="ramal-txt" x="248" y="184">A-2</text>
     <path class="via fina" d="${a6}"/><path class="via-eje" d="${a6}"/>
@@ -199,6 +210,7 @@ function mapaSvg(d) {
     <g class="escudo"><rect x="166" y="${Y + 156}" width="40" height="22" rx="5"/><text x="186" y="${Y + 172}" text-anchor="middle">A-4</text></g>
     <text class="ramal-txt" x="212" y="${Y + 306}">M-404</text>
     <text class="rumbo" x="268" y="${Y + 552}" text-anchor="middle">ANDALUCÍA ↓</text>
+    ${d.keys.includes('Caribe') ? vueloSvg('vuelo-plano', 'M263 254 C288 292 264 350 284 384 C290 396 296 404 302 414', 0.8) : ''}
     ${d.keys.map(nodo).join('')}
   </svg>`;
 }
@@ -347,7 +359,7 @@ function pintaPlano(ks) {
   // Plazas: un disco limpio donde se apilan las webs.
   for (const k of ks) {
     const [x, z] = SITIO[k];
-    const suelto = k === 'Otros' || k === 'Caribe'; // fuera del mapa: sin carretera y a trazos
+    const suelto = k === 'Otros' || k === 'Caribe'; // fuera del mapa: sin carretera y a trazos (al Caribe se llega en avión)
     const r = (k === 'Madrid' ? 0.74 : 0.56) * E;
     g.globalCompositeOperation = 'destination-out';
     g.fillStyle = '#000';
@@ -385,6 +397,12 @@ function pintaPlano(ks) {
   letra('Andalucía →', 6.1, 1.0, 0, 0.36);
   Escena.plano(c, CAJA);
 }
+// El vuelo Madrid–Caribe: un arco por encima del plano.
+const VUELO = Array.from({ length: 25 }, (_, i) => {
+  const t = i / 24;
+  const [a, b] = [SITIO.Madrid, SITIO.Caribe];
+  return [a[0] + (b[0] - a[0]) * t, 4 * 0.72 * t * (1 - t), a[1] + (b[1] - a[1]) * t];
+});
 const zonaMapa = (w, h) => ({ x: w * 0.02, y: h * 0.1, w: w * 0.96, h: h * 0.56 });
 const zonaPueblo = (w, h) => ({ x: w * 0.5, y: h * 0.05, w: w * 0.48, h: h * 0.5 });
 function escenaZonas(d, foco) {
@@ -402,8 +420,10 @@ function escenaZonas(d, foco) {
   pintaPlano(ks);
   Escena.vista('mapa', op);
   if (!el) return;
+  const vuela = !foco && ks.includes('Caribe');
   trozo(
     el,
+    (vuela ? `<svg class="vuelo-aire" xmlns:xlink="http://www.w3.org/1999/xlink">${vueloSvg('vuelo-aire', 'M0 0', 1.15)}</svg>` : '') +
     ks
       .map((k) => {
         const s = d.st[k];
@@ -412,7 +432,19 @@ function escenaZonas(d, foco) {
       .join('')
   );
   const els = $$('.rotulo', el);
-  Escena.rotulos(ks.map((k, i) => ({ el: els[i], p: [SITIO[k][0], 0, SITIO[k][1] + (k === 'Madrid' ? 0.86 : 0.68)], dy: 4 })));
+  const anclas = ks.map((k, i) => ({ el: els[i], p: [SITIO[k][0], 0, SITIO[k][1] + (k === 'Madrid' ? 0.86 : 0.68)], dy: 4 }));
+  if (vuela) {
+    const aire = $('.vuelo-aire', el);
+    const ruta = $('.vuelo-via', aire);
+    anclas.push({
+      puntos: VUELO,
+      linea: (p) => {
+        aire.style.visibility = p ? '' : 'hidden';
+        if (p) ruta.setAttribute('d', 'M' + p.map((q) => `${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join(' L'));
+      },
+    });
+  }
+  Escena.rotulos(anclas);
   const mira = $('#z-mira');
   if (!mira._oye) {
     mira._oye = true;

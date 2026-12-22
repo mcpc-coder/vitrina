@@ -343,6 +343,12 @@ const Escena = (() => {
     mide.fotogramas++;
   }
   function situar(a) {
+    // Una línea por el aire: se le dan sus puntos ya en píxeles y ella se dibuja.
+    if (a.linea) {
+      const q = a.puntos.map((p) => M.aPantalla(p[0], p[1], p[2]));
+      a.linea(q.some((p) => p[2] < 0.1) ? null : q.map((p) => [p[0] * ancho, p[1] * alto]));
+      return;
+    }
     const p = typeof a.p === 'function' ? a.p() : a.p;
     if (!p) {
       a.el.style.visibility = 'hidden';
