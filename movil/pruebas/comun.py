@@ -1,5 +1,5 @@
 """Lo común de las pruebas: sirve publicado/ en http://localhost:<puerto>/vitrina/ y abre un navegador como el de un móvil."""
-import functools, http.server, sys, threading
+import http.server, os, sys, threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -27,6 +27,9 @@ class Mano(http.server.SimpleHTTPRequestHandler):
 
 
 def servidor():
+    # Con VITRINA_WEB se prueba la dirección publicada en vez de la de este ordenador.
+    if os.environ.get('VITRINA_WEB'):
+        return None, os.environ['VITRINA_WEB']
     s = Servidor(('127.0.0.1', 0), Mano)
     threading.Thread(target=s.serve_forever, daemon=True).start()
     return s, f'http://localhost:{s.server_port}/vitrina/'
