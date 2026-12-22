@@ -27,7 +27,7 @@ const VIA_DATO = {
   visita: (p) => telBonito(sale(p).telefono),
 };
 // Orden de la vista «Zonas»: Madrid, sus municipios ricos del oeste y norte, y el corredor de la A-4 de siempre.
-const PUEBLOS = ['Madrid', 'Pozuelo de Alarcón', 'Majadahonda', 'Las Rozas', 'Boadilla del Monte', 'Alcobendas', 'Fuenlabrada', 'Pinto', 'Valdemoro', 'Ciempozuelos', 'Aranjuez'];
+const PUEBLOS = ['Madrid', 'Pozuelo de Alarcón', 'Majadahonda', 'Las Rozas', 'Boadilla del Monte', 'Alcobendas', 'Móstoles', 'Leganés', 'Fuenlabrada', 'Getafe', 'Pinto', 'Valdemoro', 'Ciempozuelos', 'Aranjuez', 'Torrejón de Ardoz', 'Alcalá de Henares', 'Caribe'];
 // Mismas variantes que puebloDe (src/ventas.js), en el mismo orden: corredor, municipios concretos y «Madrid» al final.
 const PUEBLO_VARIANTES = [
   ['Pinto', ['pinto']],
@@ -40,6 +40,13 @@ const PUEBLO_VARIANTES = [
   ['Boadilla del Monte', ['boadilla']],
   ['Alcobendas', ['alcobendas', 'la moraleja']],
   ['Fuenlabrada', ['fuenlabrada']],
+  ['Móstoles', ['mostoles']],
+  ['Leganés', ['leganes']],
+  ['Getafe', ['getafe']],
+  ['Torrejón de Ardoz', ['torrejon de ardoz', '=torrejon']],
+  ['Alcalá de Henares', ['alcala de henares', '=alcala']],
+  // Solo para agrupar en pantalla (en src/ventas.js no está, para no cambiar el pueblo guardado).
+  ['Caribe', ['caribe', 'philipsburg', 'st maarten', 'sint maarten']],
 ];
 // Los 21 distritos de Madrid y algunos barrios conocidos (las fichas traen a veces el barrio en vez del distrito).
 const DISTRITOS = ['Centro', 'Arganzuela', 'Retiro', 'Salamanca', 'Chamartín', 'Tetuán', 'Chamberí', 'Fuencarral-El Pardo', 'Moncloa-Aravaca', 'Latina', 'Carabanchel', 'Usera', 'Puente de Vallecas', 'Moratalaz', 'Ciudad Lineal', 'Hortaleza', 'Villaverde', 'Villa de Vallecas', 'Vicálvaro', 'San Blas-Canillejas', 'Barajas'];
@@ -132,7 +139,7 @@ const otraVia = (p) => {
   return c === 'whatsapp' && sale(p).tipoTelefono !== 'fijo' ? '' : viasDe(p).find((v) => v !== c && !(c === 'visita' && v === 'llamada')) || '';
 };
 // Pueblo de la vista «Zonas» a partir del campo «pueblo» (nunca de la dirección). «Madrid» solo si el campo
-// empieza por Madrid: «Getafe, Madrid» va a «Otros».
+// empieza por Madrid: «Parla, Madrid» va a «Otros».
 function puebloKey(v) {
   const n = normTxt(v);
   const w = ' ' + n + ' ';

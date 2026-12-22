@@ -9,7 +9,7 @@ const CANALES = ['whatsapp', 'instagram', 'facebook', 'correo', 'llamada', 'visi
 // Qué dato necesita cada vía. Si ese dato cambia, la vía deja de estar marcada como que no vale.
 const VIA_DE = { whatsapp: 'whatsapp', instagram: 'instagram', facebook: 'facebook', email: 'correo', telefono: 'llamada' };
 // Madrid capital y sus municipios ricos del oeste y norte; después el corredor de la A-4 de siempre.
-const PUEBLOS = ['Madrid', 'Pozuelo de Alarcón', 'Majadahonda', 'Las Rozas', 'Boadilla del Monte', 'Alcobendas', 'Fuenlabrada', 'Pinto', 'Valdemoro', 'Ciempozuelos', 'Aranjuez'];
+const PUEBLOS = ['Madrid', 'Pozuelo de Alarcón', 'Majadahonda', 'Las Rozas', 'Boadilla del Monte', 'Alcobendas', 'Móstoles', 'Leganés', 'Fuenlabrada', 'Getafe', 'Pinto', 'Valdemoro', 'Ciempozuelos', 'Aranjuez', 'Torrejón de Ardoz', 'Alcalá de Henares', 'Caribe'];
 // Variantes de cada pueblo (ya normalizadas), en el orden en que se miran: primero el corredor (así nada de
 // lo que ya era Pinto, Valdemoro, Ciempozuelos o Aranjuez cambia de sitio), luego los municipios concretos
 // y «Madrid» al final, porque «Madrid» va dentro de «Las Rozas de Madrid». «=» delante: solo si es eso exacto
@@ -25,6 +25,12 @@ const PUEBLO_VARIANTES = [
   ['Boadilla del Monte', ['boadilla']],
   ['Alcobendas', ['alcobendas', 'la moraleja']],
   ['Fuenlabrada', ['fuenlabrada']],
+  ['Móstoles', ['mostoles']],
+  ['Leganés', ['leganes']],
+  ['Getafe', ['getafe']],
+  ['Torrejón de Ardoz', ['torrejon de ardoz', '=torrejon']],
+  ['Alcalá de Henares', ['alcala de henares', '=alcala']],
+  // «Caribe» no va aquí: puebloDe cambia el pueblo que se guarda, y Philipsburg tiene que seguir siendo Philipsburg.
 ];
 const TEXTOS = ['pueblo', 'zona', 'sector', 'telefono', 'instagram', 'facebook', 'email', 'asunto', 'url', 'mensaje', 'recordatorio', 'guionLlamada', 'fotosAjenas', 'prospecto'];
 
@@ -159,7 +165,7 @@ function prob01(v) {
 }
 // Pueblo de la lista a partir de lo que diga el campo «pueblo» (nunca de la dirección: casi todas acaban en «, Madrid»).
 // «Madrid» solo si el campo empieza por Madrid («Madrid», «Madrid capital», «Madrid · Chamartín»):
-// «Getafe, Madrid» o «Comunidad de Madrid» no son Madrid capital.
+// «Parla, Madrid» o «Comunidad de Madrid» no son Madrid capital.
 function puebloDe(s) {
   const n = norm(s);
   if (!n) return '';

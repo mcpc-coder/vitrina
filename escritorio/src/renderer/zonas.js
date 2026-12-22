@@ -103,14 +103,16 @@ function zonasData() {
       .filter((x) => x.sinWeb && !x.demo && !x.fuera)
       .sort((a, b) => duda(a) - duda(b) || (b.prob ?? -1) - (a.prob ?? -1) || (b.seguro ?? 0) - (a.seguro ?? 0))
       .slice(0, 10);
-  return { pros, st, keys, matched, mejores, hay: pros.length > 0 };
+  // «Otros» solo sale si queda alguien de un pueblo que no está en el mapa.
+  const visibles = keys.filter((k) => k !== 'Otros' || st[k].pros || st[k].webs);
+  return { pros, st, keys: visibles, matched, mejores, hay: pros.length > 0 };
 }
 
 // Mapa: Madrid arriba, de donde salen la A-6 (Pozuelo y Las Rozas, con la M-503 a Majadahonda), la M-513
 // (Boadilla), la A-1 (Alcobendas y La Moraleja) y la A-4 de siempre hacia Pinto, Valdemoro, Ciempozuelos y Aranjuez.
 // El corredor es el de antes bajado DY unidades: mismas formas y mismas distancias.
 const MAPA_DY = 300;
-const MAPA_CORTO = { 'Pozuelo de Alarcón': 'Pozuelo', 'Boadilla del Monte': 'Boadilla' };
+const MAPA_CORTO = { 'Pozuelo de Alarcón': 'Pozuelo', 'Boadilla del Monte': 'Boadilla', 'Torrejón de Ardoz': 'Torrejón', 'Alcalá de Henares': 'Alcalá' };
 // Cabeceras de «Sector por pueblo»: con guion blando para que quepan diez columnas en una ventana estrecha.
 const REJILLA_CAB = { Majadahonda: 'Majada\u00ADhonda', Ciempozuelos: 'Ciempo\u00ADzuelos', Valdemoro: 'Valde\u00ADmoro', Aranjuez: 'Aran\u00ADjuez', Fuenlabrada: 'Fuenla\u00ADbrada' };
 // Madrid y sus municipios: «Sector por pueblo» les da su propia escala de color.
@@ -124,12 +126,18 @@ function mapaSvg(d) {
     'Las Rozas': { x: 62, y: 64, r: 22, lx: 0, chico: 1 },
     'Boadilla del Monte': { x: 62, y: 300, r: 22, lx: 0, chico: 1 },
     Alcobendas: { x: 214, y: 64, r: 22, lx: 1, chico: 1 },
-    Fuenlabrada: { x: 62, y: 384, r: 22, lx: 0, chico: 1 },
+    Móstoles: { x: 62, y: 384, r: 22, lx: 0, chico: 1 },
+    Leganés: { x: 62, y: 470, r: 22, lx: 0, chico: 1 },
+    Fuenlabrada: { x: 62, y: 556, r: 22, lx: 0, chico: 1 },
+    Getafe: { x: 256, y: 326, r: 22, lx: 0, chico: 1 },
+    'Torrejón de Ardoz': { x: 312, y: 150, r: 22, lx: 0, chico: 1 },
+    'Alcalá de Henares': { x: 320, y: 296, r: 22, lx: 0, chico: 1 },
+    Caribe: { x: 318, y: 436, r: 22, lx: 0, chico: 1 },
     Pinto: { x: 150, y: 108 + Y, r: 38, lx: 1 },
     Valdemoro: { x: 158, y: 232 + Y, r: 44, lx: 1 },
     Ciempozuelos: { x: 258, y: 352 + Y, r: 36, lx: 0 },
     Aranjuez: { x: 176, y: 478 + Y, r: 38, lx: -1 },
-    Otros: { x: 62, y: 352 + Y, r: 27, lx: 0 },
+    Otros: { x: 62, y: 372 + Y, r: 27, lx: 0 },
   };
   const nodo = (k, i) => {
     const n = N[k];
@@ -167,7 +175,7 @@ function mapaSvg(d) {
   const a4 = `M214 240 C214 300 150 ${Y + 2} 150 ${Y + 44} C150 ${Y + 62} 149 ${Y + 84} 150 ${Y + 108} C153 ${Y + 150} 160 ${Y + 190} 158 ${Y + 232} C155 ${Y + 290} 157 ${Y + 342} 164 ${Y + 392} C168 ${Y + 430} 174 ${Y + 455} 176 ${Y + 478} C178 ${Y + 505} 185 ${Y + 526} 192 ${Y + 546}`;
   const a6 = 'M214 240 C190 214 156 178 130 150 C110 120 100 64 62 64';
   const a1 = 'M214 240 V64';
-  return `<svg class="mapa-svg" viewBox="22 2 336 ${Y + 558}" role="img" aria-label="Madrid y sus alrededores: A-6, A-1, A-42 a Fuenlabrada y el corredor de la A-4 de Pinto a Aranjuez">
+  return `<svg class="mapa-svg" viewBox="22 2 336 ${Y + 558}" role="img" aria-label="Madrid y sus alrededores: A-6, A-1, A-2 a Alcalá de Henares, A-5 a Móstoles, A-42 a Fuenlabrada y el corredor de la A-4 de Pinto a Aranjuez">
     <text class="rumbo" x="66" y="19" text-anchor="middle">A CORUÑA ↖</text>
     <text class="rumbo" x="214" y="19" text-anchor="middle">BURGOS ↑</text>
     <path class="ramal" d="M130 150 C104 152 84 166 62 180"/>
@@ -175,7 +183,12 @@ function mapaSvg(d) {
     <path class="ramal" d="M170 252 C130 258 96 280 62 300"/>
     <text class="ramal-txt" x="100" y="254">M-513</text>
     <path class="ramal" d="M184 280 C150 304 96 330 62 384"/>
-    <text class="ramal-txt" x="104" y="324">A-42</text>
+    <text class="ramal-txt" x="104" y="324">A-5</text>
+    <path class="ramal" d="M190 284 C160 330 104 370 102 430 C100 450 84 464 62 470 M102 430 C106 480 100 540 62 556"/>
+    <text class="ramal-txt" x="100" y="364">A-42</text>
+    <path class="ramal" d="M236 284 L256 326"/>
+    <path class="ramal" d="M250 205 C275 185 290 165 312 150 C350 160 354 250 320 296"/>
+    <text class="ramal-txt" x="248" y="184">A-2</text>
     <path class="via fina" d="${a6}"/><path class="via-eje" d="${a6}"/>
     <path class="via fina" d="${a1}"/><path class="via-eje" d="${a1}"/>
     <path class="via" d="${a4}"/>
@@ -183,7 +196,7 @@ function mapaSvg(d) {
     <path class="ramal" d="M157 ${Y + 296} C192 ${Y + 298} 222 ${Y + 326} 258 ${Y + 352}"/>
     <g class="escudo"><rect x="122" y="94" width="40" height="22" rx="5"/><text x="142" y="110" text-anchor="middle">A-6</text></g>
     <g class="escudo"><rect x="228" y="132" width="40" height="22" rx="5"/><text x="248" y="148" text-anchor="middle">A-1</text></g>
-    <g class="escudo"><rect x="92" y="${Y + 156}" width="40" height="22" rx="5"/><text x="112" y="${Y + 172}" text-anchor="middle">A-4</text></g>
+    <g class="escudo"><rect x="166" y="${Y + 156}" width="40" height="22" rx="5"/><text x="186" y="${Y + 172}" text-anchor="middle">A-4</text></g>
     <text class="ramal-txt" x="212" y="${Y + 306}">M-404</text>
     <text class="rumbo" x="268" y="${Y + 552}" text-anchor="middle">ANDALUCÍA ↓</text>
     ${d.keys.map(nodo).join('')}
@@ -274,19 +287,26 @@ const SITIO = {
   'Pozuelo de Alarcón': [-3.45, 1.0],
   'Boadilla del Monte': [-2.2, 2.55],
   Alcobendas: [-4.75, -0.75],
-  Fuenlabrada: [-0.75, 1.6],
+  Móstoles: [-0.75, 2.1],
+  Leganés: [0.55, 2.1],
+  Fuenlabrada: [1.85, 2.4],
+  Getafe: [-0.8, 0.1],
+  'Torrejón de Ardoz': [-1.0, -1.9],
+  'Alcalá de Henares': [0.55, -2.0],
+  Caribe: [3.9, 2.5],
   Madrid: [-2.15, -0.1],
   Pinto: [0.5, 0.1],
   Valdemoro: [1.8, 0.35],
   Ciempozuelos: [3.2, -1.1],
   Aranjuez: [4.75, 0.15],
-  Otros: [0.95, 2.15],
+  Otros: [5.6, 2.6],
 };
 const CAJA = [-7.2, -2.6, 14.4, 7.2]; // x, z, ancho y fondo del plano
-let planoHecho = false;
-function pintaPlano() {
-  if (planoHecho) return;
-  planoHecho = true;
+let planoHecho = '';
+function pintaPlano(ks) {
+  const firma = ks.join();
+  if (planoHecho === firma) return;
+  planoHecho = firma;
   const E = 150; // píxeles por unidad
   const c = document.createElement('canvas');
   c.width = CAJA[2] * E;
@@ -314,16 +334,20 @@ function pintaPlano() {
     g.strokeStyle = 'rgba(255,255,255,.42)';
     g.stroke();
   };
-  const A4 = ['Madrid', [-0.9, 0.15], 'Pinto', 'Valdemoro', [3.1, 0.5], 'Aranjuez', [6.9, 0.5]];
+  const A4 = ['Madrid', 'Getafe', 'Pinto', 'Valdemoro', [3.1, 0.5], 'Aranjuez', [6.9, 0.5]];
   via(A4, 9);
   via(['Madrid', 'Pozuelo de Alarcón', 'Las Rozas', [-7, 1.5]], 7);
   via(['Madrid', [-3.4, -0.55], 'Alcobendas', [-7, -1.0]], 7);
   via(['Pozuelo de Alarcón', [-3.7, 1.7], 'Majadahonda'], 4);
-  via(['Madrid', [-1.4, 1.25], 'Boadilla del Monte'], 4);
+  via(['Madrid', [-1.6, 1.35], 'Boadilla del Monte'], 4);
   via(['Valdemoro', [2.45, -0.3], 'Ciempozuelos'], 4);
-  via(['Madrid', [-1.3, 0.65], 'Fuenlabrada'], 4);
+  via(['Móstoles', 'Leganés', 'Fuenlabrada'], 4);
+  via(['Madrid', [-1.4, 1.1], 'Móstoles'], 4);
+  via(['Madrid', 'Torrejón de Ardoz', 'Alcalá de Henares', [2.3, -2.2]], 7);
   // Plazas: un disco limpio donde se apilan las webs.
-  for (const [k, [x, z]] of Object.entries(SITIO)) {
+  for (const k of ks) {
+    const [x, z] = SITIO[k];
+    const suelto = k === 'Otros' || k === 'Caribe'; // fuera del mapa: sin carretera y a trazos
     const r = (k === 'Madrid' ? 0.74 : 0.56) * E;
     g.globalCompositeOperation = 'destination-out';
     g.fillStyle = '#000';
@@ -331,9 +355,9 @@ function pintaPlano() {
     g.arc(X(x), Z(z), r, 0, 7);
     g.fill();
     g.globalCompositeOperation = 'source-over';
-    g.strokeStyle = `rgba(255,255,255,${k === 'Otros' ? 0.22 : 0.4})`;
+    g.strokeStyle = `rgba(255,255,255,${suelto ? 0.22 : 0.4})`;
     g.lineWidth = 2.5;
-    if (k === 'Otros') g.setLineDash([9, 9]);
+    if (suelto) g.setLineDash([9, 9]);
     g.stroke();
     g.setLineDash([]);
   }
@@ -352,7 +376,8 @@ function pintaPlano() {
     g.fillText(t, 0, 1);
     g.restore();
   };
-  letra('A-4', -0.75, 0.16, 0.06);
+  letra('A-4', 3.4, 0.45, -0.1);
+  letra('A-2', 1.75, -2.1, -0.1);
   letra('A-6', -4.4, 0.95, 0.02);
   letra('A-1', -3.55, -0.57, 0.12);
   letra('M-404', 2.47, -0.32, -0.8, 0.4);
@@ -364,7 +389,7 @@ const zonaMapa = (w, h) => ({ x: w * 0.02, y: h * 0.1, w: w * 0.96, h: h * 0.56 
 const zonaPueblo = (w, h) => ({ x: w * 0.5, y: h * 0.05, w: w * 0.48, h: h * 0.5 });
 function escenaZonas(d, foco) {
   const el = $('#z-rot');
-  const ks = d.keys.filter((k) => k !== 'Otros' || d.st[k].webs || d.st[k].pros);
+  const ks = d.keys;
   const pueblos = ks.map((k) => ({ nombre: k, x: SITIO[k][0], z: SITIO[k][1], ids: d.st[k].websLista.filter((p) => p.mini).map((p) => p.id) }));
   const [x, z] = foco ? SITIO[foco] : [0, 0];
   const n = foco ? d.st[foco].webs : 0;
@@ -374,7 +399,7 @@ function escenaZonas(d, foco) {
   const sig = JSON.stringify([foco, pueblos.map((p) => p.ids.length), S.v]);
   if (Escena.cual === 'mapa' && ui.zSig === sig) return;
   ui.zSig = sig;
-  pintaPlano();
+  pintaPlano(ks);
   Escena.vista('mapa', op);
   if (!el) return;
   trozo(
