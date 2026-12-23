@@ -9,7 +9,7 @@ const CANALES = ['whatsapp', 'instagram', 'facebook', 'correo', 'llamada', 'visi
 // Qué dato necesita cada vía. Si ese dato cambia, la vía deja de estar marcada como que no vale.
 const VIA_DE = { whatsapp: 'whatsapp', instagram: 'instagram', facebook: 'facebook', email: 'correo', telefono: 'llamada' };
 // Madrid capital y sus municipios ricos del oeste y norte; después el corredor de la A-4 de siempre.
-const PUEBLOS = ['Madrid', 'Pozuelo de Alarcón', 'Majadahonda', 'Las Rozas', 'Boadilla del Monte', 'Alcobendas', 'Móstoles', 'Leganés', 'Fuenlabrada', 'Getafe', 'Pinto', 'Valdemoro', 'Ciempozuelos', 'Aranjuez', 'Torrejón de Ardoz', 'Alcalá de Henares', 'Sevilla', 'Málaga', 'Barcelona', 'A Coruña', 'Caribe'];
+const PUEBLOS = ['Madrid', 'Pozuelo de Alarcón', 'Majadahonda', 'Las Rozas', 'Boadilla del Monte', 'Alcobendas', 'Móstoles', 'Leganés', 'Fuenlabrada', 'Getafe', 'Pinto', 'Valdemoro', 'Ciempozuelos', 'Aranjuez', 'Torrejón de Ardoz', 'Alcalá de Henares', 'Sevilla', 'Málaga', 'Barcelona', 'A Coruña', 'Bilbao', 'Caribe'];
 // Variantes de cada pueblo (ya normalizadas), en el orden en que se miran: primero el corredor (así nada de
 // lo que ya era Pinto, Valdemoro, Ciempozuelos o Aranjuez cambia de sitio), luego los municipios concretos
 // y «Madrid» al final, porque «Madrid» va dentro de «Las Rozas de Madrid». «=» delante: solo si es eso exacto
@@ -33,6 +33,7 @@ const PUEBLO_VARIANTES = [
   ['Sevilla', ['=sevilla', '=sevilla este', 'sevilla capital', 'sevilla sevilla']], // «Dos Hermanas, Sevilla» es otro pueblo
   ['Málaga', ['=malaga', 'malaga capital', 'malaga malaga']], // «Marbella, Málaga» es otro pueblo
   ['Barcelona', ['=barcelona', 'barcelona capital', 'barcelona barcelona']], // «Badalona, Barcelona» es otro pueblo
+  ['Bilbao', ['=bilbao', '=bilbo', 'bilbao bizkaia', 'bilbao vizcaya', 'bilbao bilbao']],
   ['A Coruña', ['=a coruna', '=la coruna', '=coruna', 'coruna capital', 'a coruna a coruna']], // «Arteixo, A Coruña» es otro pueblo
   // «Caribe» no va aquí: puebloDe cambia el pueblo que se guarda, y Philipsburg tiene que seguir siendo Philipsburg.
 ];

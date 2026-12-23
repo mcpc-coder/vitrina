@@ -54,7 +54,7 @@ function zonasData() {
   }
   // El nivel (alta/media/baja) se mide dentro de cada zona: Madrid y sus municipios por un lado, el corredor de la A-4 por otro,
   // para que los porcentajes de Madrid no apaguen los de los pueblos de siempre.
-  const grupoProb = (k) => (ZONA_MADRID.has(k) ? 'madrid' : k === 'Sevilla' || k === 'Málaga' ? 'andalucia' : k === 'Barcelona' ? 'catalunya' : k === 'A Coruña' ? 'galicia' : 'a4');
+  const grupoProb = (k) => (ZONA_MADRID.has(k) ? 'madrid' : k === 'Sevilla' || k === 'Málaga' ? 'andalucia' : k === 'Barcelona' ? 'catalunya' : k === 'A Coruña' ? 'galicia' : k === 'Bilbao' ? 'paisvasco' : 'a4');
   const maxG = {};
   for (const x of pros) maxG[grupoProb(x.pk)] = Math.max(maxG[grupoProb(x.pk)] || 0, x.prob || 0);
   for (const x of pros) {
@@ -135,6 +135,7 @@ const SECCIONES = [
   { nombre: 'Andalucía', sub: 'Sevilla y Málaga', pueblos: ['Sevilla', 'Málaga'] },
   { nombre: 'Catalunya', sub: 'Barcelona', pueblos: ['Barcelona'] },
   { nombre: 'Galicia', sub: 'A Coruña', pueblos: ['A Coruña'] },
+  { nombre: 'País Vasco', sub: 'Bilbao', pueblos: ['Bilbao'] },
   { nombre: 'Fuera de España', sub: 'Caribe', pueblos: ['Caribe'] },
 ];
 const seccionDe = (k) => Math.max(0, SECCIONES.findIndex((s) => s.pueblos && s.pueblos.includes(k)));
@@ -232,6 +233,11 @@ const MAPAS_CHICOS = {
     letras: [[238, 84, 'AP-9'], [84, 162, 'AG-55'], [164, 252, 'AP-9'], [250, 224, 'A-6']],
     rumbos: [[312, 40, 'FERROL ↗', 'middle'], [30, 200, '← CARBALLO', 'start'], [138, 326, 'SANTIAGO ↓', 'middle'], [312, 286, 'LUGO ↘', 'middle']],
   },
+  Bilbao: {
+    vias: ['M168 160 C204 124 250 92 306 74', 'M168 160 C120 150 80 140 34 136', 'M168 160 C172 210 184 262 196 304', 'M168 160 C160 120 150 80 146 44'],
+    letras: [[236, 90, 'AP-8'], [78, 128, 'A-8'], [192, 252, 'AP-68'], [158, 74, 'BI-631']],
+    rumbos: [[300, 58, 'DONOSTIA ↗', 'middle'], [30, 160, '← SANTANDER', 'start'], [196, 326, 'VITORIA-GASTEIZ ↓', 'middle'], [146, 30, 'BERMEO ↑', 'middle']],
+  },
   Caribe: { vuelo: 'M64 262 C80 150 130 110 172 116', rumbos: [[64, 286, 'MADRID', 'middle']] },
 };
 function mapaSvg(d, sec = 0) {
@@ -253,6 +259,7 @@ function mapaSvg(d, sec = 0) {
     Sevilla: { x: 110, y: 120, r: 38, lx: 1 },
     Málaga: { x: 235, y: 215, r: 38, lx: 0 },
     Barcelona: { x: 168, y: 160, r: 50, lx: 1 },
+    Bilbao: { x: 168, y: 160, r: 50, lx: 1 },
     'A Coruña': { x: 168, y: 160, r: 50, lx: 1 },
     Caribe: { x: 222, y: 140, r: 50, lx: 0 },
     Pinto: { x: 150, y: 108 + Y, r: 38, lx: 1 },
@@ -428,6 +435,7 @@ const SITIO = {
   Sevilla: [-2.0, 0.7],
   Málaga: [2.2, -0.4],
   Barcelona: [0, 0.3],
+  Bilbao: [0, 0.3],
   'A Coruña': [0, 0.3],
   Caribe: [1.7, 0.3],
   Madrid: [-2.15, -0.1],
@@ -443,6 +451,7 @@ const LETRAS = {
   Sevilla: [['A-4', -3.4, 0.0, 0.42], ['← Madrid', -5.0, -1.05, 0, 0.42], ['AP-4', 0.35, 1.75, 0.35], ['Cádiz →', 2.5, 2.75, 0, 0.42], ['A-49', -2.75, 1.95, -1.1], ['Huelva', -4.1, 2.75, 0, 0.42], ['A-45', 0.1, 0.0, -0.1], ['A-92', 1.0, -1.3, -0.9], ['Granada', 0.55, -2.1, 0, 0.42], ['A-7', 3.4, 0.45, 0.6], ['Marbella', 3.75, 1.5, 0, 0.42], ['A-7', 3.45, -1.15, -0.55], ['Motril', 5.2, -1.95, 0, 0.42]],
   Barcelona: [['AP-7', -1.9, -0.5, 0.3], ['← Girona', -4.4, -1.0, 0, 0.42], ['AP-7', 2.1, 0.95, 0.25], ['Tarragona →', 4.6, 1.2, 0, 0.42], ['A-2', 1.3, 1.6, 0.8], ['Lleida', 2.75, 2.75, 0, 0.42], ['C-16', -1.9, 1.35, -0.45], ['Manresa', -3.6, 2.5, 0, 0.42]],
   'A Coruña': [['AP-9', -1.9, -0.5, 0.3], ['← Ferrol', -4.4, -1.0, 0, 0.42], ['AP-9', 2.1, 0.6, 0.1], ['Santiago →', 4.6, 0.55, 0, 0.42], ['AG-55', -0.75, 1.75, -1], ['Carballo', -1.75, 3.0, 0, 0.42], ['A-6', 1.55, -0.85, -0.55], ['Lugo', 3.3, -2.0, 0, 0.42]],
+  Bilbao: [['BI-631', -1.9, -0.5, 0.3], ['← Bermeo', -4.4, -1.0, 0, 0.42], ['AP-68', 2.1, 0.6, 0.1], ['Vitoria →', 4.55, 0.55, 0, 0.42], ['A-8', -0.75, 1.75, -1], ['Santander', -1.75, 3.0, 0, 0.42], ['AP-8', 1.55, -0.85, -0.55], ['Donostia', 3.3, -2.0, 0, 0.42]],
   Caribe: [['Madrid', -3.3, 1.3, 0, 0.5]],
 };
 // Las carreteras de las secciones de una sola ciudad: salen de ella hacia fuera.
@@ -450,6 +459,7 @@ const VIAS = {
   Sevilla: [[[-2, 0.7], [-3.4, 0.0], [-5.6, -0.7]], [[-2, 0.7], [0.35, 1.75], [2.4, 2.4]], [[-2, 0.7], [-2.75, 1.95], [-3.3, 2.75]], [[-2, 0.7], [0.1, 0.0], [2.2, -0.4]], [[0.1, 0.0], [1.0, -1.3], [1.5, -2.0]], [[2.2, -0.4], [3.4, 0.45], [4.8, 1.25]], [[2.2, -0.4], [3.45, -1.15], [4.6, -1.7]]],
   Barcelona: [[[0, 0.3], [-1.9, -0.5], [-4.4, -1.35]], [[0, 0.3], [2.1, 0.95], [5.0, 1.55]], [[0, 0.3], [1.3, 1.6], [2.2, 2.6]], [[0, 0.3], [-1.9, 1.35], [-3.3, 2.2]]],
   'A Coruña': [[[0, 0.3], [-1.9, -0.5], [-4.4, -1.35]], [[0, 0.3], [2.1, 0.6], [5.2, 0.9]], [[0, 0.3], [-0.75, 1.75], [-1.5, 2.75]], [[0, 0.3], [1.55, -0.85], [3.0, -1.75]]],
+  Bilbao: [[[0, 0.3], [-1.9, -0.5], [-4.4, -1.35]], [[0, 0.3], [2.1, 0.6], [5.0, 0.9]], [[0, 0.3], [-0.75, 1.75], [-1.5, 2.75]], [[0, 0.3], [1.55, -0.85], [3.0, -1.75]]],
 };
 const CAJA = [-7.2, -2.6, 14.4, 7.2]; // x, z, ancho y fondo del plano
 let planoHecho = '';
