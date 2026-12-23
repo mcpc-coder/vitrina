@@ -322,7 +322,9 @@ body[data-vista='preview']:not(:has(.scrim, .menu)) #toasts { top: auto; bottom:
 .panel-cab h2 { font-size: 18px; }
 .mapa { padding: 8px 4px 8px 16px; }
 .mapa .z-nav { margin-right: 12px; }
-.z-puntos { margin: -8px 0 -12px; }
+.mapa .z-nav { grid-template-columns: 44px minmax(0, 1fr) 44px; }
+.mapa .z-flecha { align-self: start; }
+.z-puntos { margin: 0 -52px -12px; justify-content: center; }
 .z-puntos button { width: 44px; height: 44px; }
 .pueblo-cab, .pueblo-fila { grid-template-columns: minmax(0, 1fr) 40px 40px 40px 74px; padding: 0; gap: 4px; }
 .pueblo-cab { padding-bottom: 6px; font-size: 11px; align-items: end; line-height: 1.2; }

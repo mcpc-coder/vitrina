@@ -766,7 +766,7 @@ button.sugerencia:hover b { color: var(--tinta); text-decoration: underline; }
 .z-flecha.der .ic { transform: scaleX(-1); }
 .z-flecha.nada { visibility: hidden; }
 .z-flecha:hover { background: var(--tinta); color: var(--fondo); }
-.mapa .z-flecha span { display: none; }
+.mapa .z-flecha span:not(.ic) { display: none; }
 .escenario .z-nav { position: absolute; z-index: 3; left: var(--lado); right: var(--lado); top: 116px; margin: 0; pointer-events: none; }
 .escenario .z-nav button { pointer-events: auto; }
 .escenario .z-flecha { padding: 0 18px 0 14px; }
