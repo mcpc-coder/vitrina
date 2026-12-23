@@ -27,7 +27,7 @@ const VIA_DATO = {
   visita: (p) => telBonito(sale(p).telefono),
 };
 // Orden de la vista «Zonas»: Madrid, sus municipios ricos del oeste y norte, y el corredor de la A-4 de siempre.
-const PUEBLOS = ['Madrid', 'Pozuelo de Alarcón', 'Majadahonda', 'Las Rozas', 'Boadilla del Monte', 'Alcobendas', 'Móstoles', 'Leganés', 'Fuenlabrada', 'Getafe', 'Pinto', 'Valdemoro', 'Ciempozuelos', 'Aranjuez', 'Torrejón de Ardoz', 'Alcalá de Henares', 'Sevilla', 'Barcelona', 'Caribe'];
+const PUEBLOS = ['Madrid', 'Pozuelo de Alarcón', 'Majadahonda', 'Las Rozas', 'Boadilla del Monte', 'Alcobendas', 'Móstoles', 'Leganés', 'Fuenlabrada', 'Getafe', 'Pinto', 'Valdemoro', 'Ciempozuelos', 'Aranjuez', 'Torrejón de Ardoz', 'Alcalá de Henares', 'Sevilla', 'Málaga', 'Barcelona', 'A Coruña', 'Caribe'];
 // Mismas variantes que puebloDe (src/ventas.js), en el mismo orden: corredor, municipios concretos y «Madrid» al final.
 const PUEBLO_VARIANTES = [
   ['Pinto', ['pinto']],
@@ -46,7 +46,9 @@ const PUEBLO_VARIANTES = [
   ['Torrejón de Ardoz', ['torrejon de ardoz', '=torrejon']],
   ['Alcalá de Henares', ['alcala de henares', '=alcala']],
   ['Sevilla', ['=sevilla', '=sevilla este', 'sevilla capital', 'sevilla sevilla']], // «Dos Hermanas, Sevilla» es otro pueblo
+  ['Málaga', ['=malaga', 'malaga capital', 'malaga malaga']], // «Marbella, Málaga» es otro pueblo
   ['Barcelona', ['=barcelona', 'barcelona capital', 'barcelona barcelona']], // «Badalona, Barcelona» es otro pueblo
+  ['A Coruña', ['=a coruna', '=la coruna', '=coruna', 'coruna capital', 'a coruna a coruna']], // «Arteixo, A Coruña» es otro pueblo
   // Solo para agrupar en pantalla (en src/ventas.js no está, para no cambiar el pueblo guardado).
   ['Caribe', ['caribe', 'philipsburg', 'st maarten', 'sint maarten']],
 ];

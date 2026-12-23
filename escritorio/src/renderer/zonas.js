@@ -54,7 +54,7 @@ function zonasData() {
   }
   // El nivel (alta/media/baja) se mide dentro de cada zona: Madrid y sus municipios por un lado, el corredor de la A-4 por otro,
   // para que los porcentajes de Madrid no apaguen los de los pueblos de siempre.
-  const grupoProb = (k) => (ZONA_MADRID.has(k) ? 'madrid' : k === 'Barcelona' ? 'catalunya' : 'a4');
+  const grupoProb = (k) => (ZONA_MADRID.has(k) ? 'madrid' : k === 'Sevilla' || k === 'Málaga' ? 'andalucia' : k === 'Barcelona' ? 'catalunya' : k === 'A Coruña' ? 'galicia' : 'a4');
   const maxG = {};
   for (const x of pros) maxG[grupoProb(x.pk)] = Math.max(maxG[grupoProb(x.pk)] || 0, x.prob || 0);
   for (const x of pros) {
@@ -132,8 +132,9 @@ function vueloSvg(id, trazado, escala) {
 // Los pueblos que no están en ninguna otra (y «Otros») son de la primera.
 const SECCIONES = [
   { nombre: 'Madrid', sub: 'y alrededores', pueblos: null },
-  { nombre: 'Andalucía', sub: 'Sevilla', pueblos: ['Sevilla'] },
+  { nombre: 'Andalucía', sub: 'Sevilla y Málaga', pueblos: ['Sevilla', 'Málaga'] },
   { nombre: 'Catalunya', sub: 'Barcelona', pueblos: ['Barcelona'] },
+  { nombre: 'Galicia', sub: 'A Coruña', pueblos: ['A Coruña'] },
   { nombre: 'Fuera de España', sub: 'Caribe', pueblos: ['Caribe'] },
 ];
 const seccionDe = (k) => Math.max(0, SECCIONES.findIndex((s) => s.pueblos && s.pueblos.includes(k)));
@@ -217,14 +218,19 @@ function deslizaSecciones(el) {
 // Las secciones que no son Madrid: su ciudad en medio y hacia dónde sale cada carretera.
 const MAPAS_CHICOS = {
   Sevilla: {
-    vias: ['M168 160 C200 120 240 80 300 52', 'M168 160 C120 166 80 172 34 176', 'M168 160 C164 210 150 262 138 304', 'M168 160 C210 200 250 238 306 262'],
-    letras: [[238, 84, 'A-4'], [84, 162, 'A-49'], [164, 252, 'AP-4'], [250, 224, 'A-92']],
-    rumbos: [[312, 40, 'MADRID ↗', 'middle'], [30, 200, '← HUELVA', 'start'], [138, 326, 'CÁDIZ ↓', 'middle'], [312, 286, 'GRANADA ↘', 'middle']],
+    vias: ['M110 120 C150 96 210 72 290 50', 'M110 120 H34', 'M110 120 C95 190 75 250 62 296', 'M110 120 C130 165 190 175 235 215', 'M188 178 C230 170 280 160 326 150', 'M235 215 C205 250 170 270 130 285', 'M235 215 C270 222 300 224 330 224'],
+    letras: [[196, 68, 'A-4'], [44, 110, 'A-49'], [92, 236, 'AP-4'], [150, 188, 'A-45'], [262, 156, 'A-92'], [160, 254, 'A-7'], [294, 214, 'A-7']],
+    rumbos: [[306, 40, 'MADRID ↗', 'middle'], [28, 142, '← HUELVA', 'start'], [62, 318, 'CÁDIZ ↓', 'middle'], [356, 138, 'GRANADA →', 'end'], [130, 308, 'MARBELLA ↙', 'middle'], [356, 246, 'MOTRIL →', 'end']],
   },
   Barcelona: {
     vias: ['M168 160 C200 120 240 80 300 52', 'M168 160 C120 150 80 140 34 136', 'M168 160 C150 210 110 262 74 300', 'M168 160 C160 120 150 80 146 44'],
     letras: [[238, 84, 'AP-7'], [78, 128, 'A-2'], [132, 252, 'AP-7'], [160, 74, 'C-16']],
     rumbos: [[312, 40, 'GIRONA ↗', 'middle'], [30, 160, '← LLEIDA', 'start'], [74, 322, 'TARRAGONA ↙', 'middle'], [146, 30, 'MANRESA ↑', 'middle']],
+  },
+  'A Coruña': {
+    vias: ['M168 160 C200 120 240 80 300 52', 'M168 160 C120 166 80 172 34 176', 'M168 160 C164 210 150 262 138 304', 'M168 160 C210 200 250 238 306 262'],
+    letras: [[238, 84, 'AP-9'], [84, 162, 'AG-55'], [164, 252, 'AP-9'], [250, 224, 'A-6']],
+    rumbos: [[312, 40, 'FERROL ↗', 'middle'], [30, 200, '← CARBALLO', 'start'], [138, 326, 'SANTIAGO ↓', 'middle'], [312, 286, 'LUGO ↘', 'middle']],
   },
   Caribe: { vuelo: 'M64 262 C80 150 130 110 172 116', rumbos: [[64, 286, 'MADRID', 'middle']] },
 };
@@ -244,8 +250,10 @@ function mapaSvg(d, sec = 0) {
     Getafe: { x: 238, y: 328, r: 22, lx: 0, chico: 1 },
     'Torrejón de Ardoz': { x: 312, y: 150, r: 22, lx: 0, chico: 1 },
     'Alcalá de Henares': { x: 320, y: 296, r: 22, lx: 0, chico: 1 },
-    Sevilla: { x: 168, y: 160, r: 50, lx: 1 },
+    Sevilla: { x: 110, y: 120, r: 38, lx: 1 },
+    Málaga: { x: 235, y: 215, r: 38, lx: 0 },
     Barcelona: { x: 168, y: 160, r: 50, lx: 1 },
+    'A Coruña': { x: 168, y: 160, r: 50, lx: 1 },
     Caribe: { x: 222, y: 140, r: 50, lx: 0 },
     Pinto: { x: 150, y: 108 + Y, r: 38, lx: 1 },
     Valdemoro: { x: 158, y: 232 + Y, r: 44, lx: 1 },
@@ -417,8 +425,10 @@ const SITIO = {
   Getafe: [-0.8, 0.1],
   'Torrejón de Ardoz': [-1.0, -1.9],
   'Alcalá de Henares': [0.55, -2.0],
-  Sevilla: [0, 0.3],
+  Sevilla: [-2.0, 0.7],
+  Málaga: [2.2, -0.4],
   Barcelona: [0, 0.3],
+  'A Coruña': [0, 0.3],
   Caribe: [1.7, 0.3],
   Madrid: [-2.15, -0.1],
   Pinto: [0.5, 0.1],
@@ -430,14 +440,16 @@ const SITIO = {
 // Letras sobre las carreteras: [texto, x, z, giro, alfa].
 const LETRAS_MADRID = [['A-4', 3.3, 0.45, -0.05], ['A-2', 1.75, -2.1, -0.1], ['A-6', -4.4, 0.95, 0.02], ['A-1', -3.55, -0.57, 0.12], ['M-404', 2.47, -0.32, -0.8, 0.4], ['← Norte', -6.3, 0.35, 0, 0.36], ['Andalucía →', 5.75, -0.3, 0, 0.36]];
 const LETRAS = {
-  Sevilla: [['A-4', -1.9, -0.5, 0.3], ['← Madrid', -4.4, -1.0, 0, 0.42], ['AP-4', 2.1, 0.6, 0.1], ['Cádiz →', 4.6, 0.55, 0, 0.42], ['A-49', -0.75, 1.75, -1], ['Huelva', -1.75, 3.0, 0, 0.42], ['A-92', 1.55, -0.85, -0.55], ['Granada', 3.3, -2.0, 0, 0.42]],
+  Sevilla: [['A-4', -3.4, 0.0, 0.42], ['← Madrid', -5.0, -1.05, 0, 0.42], ['AP-4', 0.35, 1.75, 0.35], ['Cádiz →', 2.5, 2.75, 0, 0.42], ['A-49', -2.75, 1.95, -1.1], ['Huelva', -4.1, 2.75, 0, 0.42], ['A-45', 0.1, 0.0, -0.1], ['A-92', 1.0, -1.3, -0.9], ['Granada', 0.55, -2.1, 0, 0.42], ['A-7', 3.4, 0.45, 0.6], ['Marbella', 3.75, 1.5, 0, 0.42], ['A-7', 3.45, -1.15, -0.55], ['Motril', 5.2, -1.95, 0, 0.42]],
   Barcelona: [['AP-7', -1.9, -0.5, 0.3], ['← Girona', -4.4, -1.0, 0, 0.42], ['AP-7', 2.1, 0.95, 0.25], ['Tarragona →', 4.6, 1.2, 0, 0.42], ['A-2', 1.3, 1.6, 0.8], ['Lleida', 2.75, 2.75, 0, 0.42], ['C-16', -1.9, 1.35, -0.45], ['Manresa', -3.6, 2.5, 0, 0.42]],
+  'A Coruña': [['AP-9', -1.9, -0.5, 0.3], ['← Ferrol', -4.4, -1.0, 0, 0.42], ['AP-9', 2.1, 0.6, 0.1], ['Santiago →', 4.6, 0.55, 0, 0.42], ['AG-55', -0.75, 1.75, -1], ['Carballo', -1.75, 3.0, 0, 0.42], ['A-6', 1.55, -0.85, -0.55], ['Lugo', 3.3, -2.0, 0, 0.42]],
   Caribe: [['Madrid', -3.3, 1.3, 0, 0.5]],
 };
 // Las carreteras de las secciones de una sola ciudad: salen de ella hacia fuera.
 const VIAS = {
-  Sevilla: [[[0, 0.3], [-1.9, -0.5], [-4.4, -1.35]], [[0, 0.3], [2.1, 0.6], [5.2, 0.9]], [[0, 0.3], [-0.75, 1.75], [-1.5, 2.75]], [[0, 0.3], [1.55, -0.85], [3.0, -1.75]]],
+  Sevilla: [[[-2, 0.7], [-3.4, 0.0], [-5.6, -0.7]], [[-2, 0.7], [0.35, 1.75], [2.4, 2.4]], [[-2, 0.7], [-2.75, 1.95], [-3.3, 2.75]], [[-2, 0.7], [0.1, 0.0], [2.2, -0.4]], [[0.1, 0.0], [1.0, -1.3], [1.5, -2.0]], [[2.2, -0.4], [3.4, 0.45], [4.8, 1.25]], [[2.2, -0.4], [3.45, -1.15], [4.6, -1.7]]],
   Barcelona: [[[0, 0.3], [-1.9, -0.5], [-4.4, -1.35]], [[0, 0.3], [2.1, 0.95], [5.0, 1.55]], [[0, 0.3], [1.3, 1.6], [2.2, 2.6]], [[0, 0.3], [-1.9, 1.35], [-3.3, 2.2]]],
+  'A Coruña': [[[0, 0.3], [-1.9, -0.5], [-4.4, -1.35]], [[0, 0.3], [2.1, 0.6], [5.2, 0.9]], [[0, 0.3], [-0.75, 1.75], [-1.5, 2.75]], [[0, 0.3], [1.55, -0.85], [3.0, -1.75]]],
 };
 const CAJA = [-7.2, -2.6, 14.4, 7.2]; // x, z, ancho y fondo del plano
 let planoHecho = '';
@@ -663,8 +675,7 @@ function renderZonas() {
     })
     .join('');
 
-  // Valdemoro por barrios y Madrid por distritos
-  const valdemoro = zonasPanel(d, 'Valdemoro', { zonaDe: (z) => z, sin: 'Sin barrio apuntado' });
+  // Madrid por distritos
   const madrid = zonasPanel(d, 'Madrid', { zonaDe: distritoDe, sin: 'Sin distrito apuntado', max: 12 });
 
   // rejilla sector × pueblo. Madrid y sus municipios por un lado y la A-4 (con Otros) por otro: cada zona
@@ -721,8 +732,12 @@ function renderZonas() {
       </table></div>`
     : '<p class="bloque-vacio">Todavía no hay sectores que mostrar.</p>';
 
-  const ciudad = sec ? d.keys[0] : '';
-  const barrios = ciudad && ciudad !== 'Caribe' ? zonasPanel(d, ciudad, { zonaDe: (z) => z, sin: 'Sin barrio apuntado', max: 12 }) : '';
+  const barrios = d.keys
+    .filter((k) => sec && k !== 'Caribe')
+    .map((k) => [k, zonasPanel(d, k, { zonaDe: (z) => z, sin: 'Sin barrio apuntado', max: 12 })])
+    .filter((x) => x[1])
+    .map(([k, html]) => `<div class="panel barrios"><div class="panel-cab"><h2>${esc(k)} por barrios</h2><p>Sale de la zona apuntada en el estudio o en la ficha.</p></div>${html}</div>`)
+    .join('');
   const top = d.mejores(d.pros);
   prosConPueblo = true;
   const tresD = Escena.hay3d;
@@ -755,10 +770,7 @@ function renderZonas() {
             ${top.length ? `<div class="pros-lista">${top.map(prospectoRow).join('')}</div>` : '<p class="bloque-vacio">No queda ningún negocio sin web y sin demo en el estudio.</p>'}</div>`
             : ''
         }
-        ${sec ? (barrios ? `<div class="panel barrios"><div class="panel-cab"><h2>${esc(ciudad)} por barrios</h2><p>Sale de la zona apuntada en el estudio o en la ficha.</p></div>${barrios}</div>` : '') : `<div class="panel barrios">
-          <div class="panel-cab"><h2>Valdemoro por barrios</h2><p>Los barrios son aproximados: salen de la dirección de cada negocio.</p></div>
-          ${valdemoro || '<p class="bloque-vacio">Aún no hay negocios ni webs de Valdemoro.</p>'}
-        </div>`}
+        ${sec ? barrios : ''}
         </div>
       </div>
       <div class="panel"><div class="panel-cab"><h2>Sector por pueblo</h2><p>${d.hay ? 'En cada casilla: prospectos del estudio y, en negrita, webs hechas. ' + (sec ? 'Más tono, más negocios.' : 'El tono compara Madrid con Madrid y la A-4 con la A-4.') : 'Webs hechas por sector y pueblo.'}</p></div>${rejilla}</div>
