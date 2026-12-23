@@ -54,7 +54,7 @@ function zonasData() {
   }
   // El nivel (alta/media/baja) se mide dentro de cada zona: Madrid y sus municipios por un lado, el corredor de la A-4 por otro,
   // para que los porcentajes de Madrid no apaguen los de los pueblos de siempre.
-  const grupoProb = (k) => (ZONA_MADRID.has(k) ? 'madrid' : 'a4');
+  const grupoProb = (k) => (ZONA_MADRID.has(k) ? 'madrid' : k === 'Barcelona' ? 'catalunya' : 'a4');
   const maxG = {};
   for (const x of pros) maxG[grupoProb(x.pk)] = Math.max(maxG[grupoProb(x.pk)] || 0, x.prob || 0);
   for (const x of pros) {
@@ -128,11 +128,109 @@ function vueloSvg(id, trazado, escala) {
       ${fijo ? '' : '<animate attributeName="opacity" dur="8s" repeatCount="indefinite" values="0;1;1;0;0" keyTimes="0;0.08;0.78;0.86;1"/>'}
     </g></g>`;
 }
-// Apartados de la lista: cada uno empieza en su primer pueblo. Lo que no es de aquí va aparte.
-const FUERA = new Set(['Caribe']);
-const apartadoDe = (k) => (FUERA.has(k) ? 'Fuera de España' : k === 'Sevilla' ? 'Andalucía' : k === 'Otros' ? 'Otros' : 'Madrid y alrededores');
-function mapaSvg(d) {
+// El mapa va por secciones, como páginas: se pasan con las flechas, deslizando o con ← y →.
+// Los pueblos que no están en ninguna otra (y «Otros») son de la primera.
+const SECCIONES = [
+  { nombre: 'Madrid', sub: 'y alrededores', pueblos: null },
+  { nombre: 'Andalucía', sub: 'Sevilla', pueblos: ['Sevilla'] },
+  { nombre: 'Catalunya', sub: 'Barcelona', pueblos: ['Barcelona'] },
+  { nombre: 'Fuera de España', sub: 'Caribe', pueblos: ['Caribe'] },
+];
+const seccionDe = (k) => Math.max(0, SECCIONES.findIndex((s) => s.pueblos && s.pueblos.includes(k)));
+const seccionVista = () => (ui.zona ? seccionDe(ui.zona) : ui.zSec || 0);
+// Los mismos datos, solo con los pueblos de una sección.
+const soloSeccion = (d, i) => ({ ...d, keys: d.keys.filter((k) => seccionDe(k) === i), pros: d.pros.filter((x) => seccionDe(x.pk) === i) });
+function seccionNav(i) {
+  const flecha = (n, lado) =>
+    SECCIONES[n]
+      ? `<button class="z-flecha ${lado}" data-act="zona-sec" data-sec="${n}" title="${lado === 'izq' ? '←' : '→'} ${SECCIONES[n].nombre}" aria-label="Ir a ${SECCIONES[n].nombre}">${icon('back')}<span>${SECCIONES[n].nombre}</span></button>`
+      : `<span class="z-flecha ${lado} nada"></span>`;
+  return `<nav class="z-nav" aria-label="Secciones del mapa">${flecha(i - 1, 'izq')}
+    <div class="z-sec" aria-live="polite"><b>${SECCIONES[i].nombre}</b><small>${SECCIONES[i].sub}</small>
+      <span class="z-puntos">${SECCIONES.map((s, n) => `<button class="${n === i ? 'on' : ''}" data-act="zona-sec" data-sec="${n}" title="${s.nombre}" aria-label="${s.nombre}"${n === i ? ' aria-current="true"' : ''}></button>`).join('')}</span></div>
+    ${flecha(i + 1, 'der')}</nav>`;
+}
+function pasaSeccion(n) {
+  const de = ui.zSec || 0;
+  if (ui.zona || n === de || !SECCIONES[n]) return;
+  ui.zSec = n;
+  ui.zEntra = n > de ? 1 : -1; // por qué lado entra el mapa nuevo
+  ponGlobo('');
+  render();
+}
+// Deslizar el mapa con el dedo o el ratón, y de lado con el panel táctil.
+function deslizaSecciones(el) {
+  let a = null;
+  let rueda = 0;
+  let paso = 0; // cuándo se deslizó: el clic que viene detrás no cuenta
+  const vuelve = () => {
+    a = null;
+    el.style.transform = '';
+    el.classList.remove('desliza');
+  };
+  el.addEventListener('pointerdown', (e) => {
+    if (!e.button && e.isPrimary) a = { x: e.clientX, y: e.clientY, si: false };
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (!a || !e.isPrimary) return;
+    const dx = e.clientX - a.x;
+    if (!a.si) {
+      if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(e.clientY - a.y)) return;
+      a.si = true;
+      el.setPointerCapture(e.pointerId);
+      el.classList.add('desliza');
+      ponGlobo('');
+    }
+    if (el.dataset.sigue) el.style.transform = `translateX(${SECCIONES[(ui.zSec || 0) - Math.sign(dx)] ? dx : dx * 0.25}px)`;
+  });
+  el.addEventListener('pointerup', (e) => {
+    const b = a;
+    vuelve();
+    if (!b || !b.si) return;
+    paso = performance.now();
+    const dx = e.clientX - b.x;
+    if (Math.abs(dx) > 50) pasaSeccion((ui.zSec || 0) - Math.sign(dx));
+  });
+  el.addEventListener('pointercancel', vuelve);
+  el.addEventListener('dragstart', (e) => e.preventDefault());
+  el.addEventListener(
+    'click',
+    (e) => {
+      if (paso && performance.now() - paso < 120) {
+        e.stopImmediatePropagation();
+        e.preventDefault();
+      }
+    },
+    true
+  );
+  el.addEventListener(
+    'wheel',
+    (e) => {
+      if (e.ctrlKey || Math.abs(e.deltaX) < 12 || Math.abs(e.deltaX) < Math.abs(e.deltaY)) return;
+      e.preventDefault();
+      if (performance.now() - (pasaSeccion.rueda || 0) > 650) pasaSeccion((ui.zSec || 0) + Math.sign(e.deltaX));
+      pasaSeccion.rueda = performance.now();
+    },
+    { passive: false }
+  );
+}
+// Las secciones que no son Madrid: su ciudad en medio y hacia dónde sale cada carretera.
+const MAPAS_CHICOS = {
+  Sevilla: {
+    vias: ['M168 160 C200 120 240 80 300 52', 'M168 160 C120 166 80 172 34 176', 'M168 160 C164 210 150 262 138 304', 'M168 160 C210 200 250 238 306 262'],
+    letras: [[238, 84, 'A-4'], [84, 162, 'A-49'], [164, 252, 'AP-4'], [250, 224, 'A-92']],
+    rumbos: [[312, 40, 'MADRID ↗', 'middle'], [30, 200, '← HUELVA', 'start'], [138, 326, 'CÁDIZ ↓', 'middle'], [312, 286, 'GRANADA ↘', 'middle']],
+  },
+  Barcelona: {
+    vias: ['M168 160 C200 120 240 80 300 52', 'M168 160 C120 150 80 140 34 136', 'M168 160 C150 210 110 262 74 300', 'M168 160 C160 120 150 80 146 44'],
+    letras: [[238, 84, 'AP-7'], [78, 128, 'A-2'], [132, 252, 'AP-7'], [160, 74, 'C-16']],
+    rumbos: [[312, 40, 'GIRONA ↗', 'middle'], [30, 160, '← LLEIDA', 'start'], [74, 322, 'TARRAGONA ↙', 'middle'], [146, 30, 'MANRESA ↑', 'middle']],
+  },
+  Caribe: { vuelo: 'M64 262 C80 150 130 110 172 116', rumbos: [[64, 286, 'MADRID', 'middle']] },
+};
+function mapaSvg(d, sec = 0) {
   const Y = MAPA_DY;
+  const chico = sec ? MAPAS_CHICOS[d.keys[0]] : null;
   const N = {
     Madrid: { x: 214, y: 240, r: 50, lx: 1 },
     'Pozuelo de Alarcón': { x: 130, y: 150, r: 22, lx: 0, chico: 1 },
@@ -146,8 +244,9 @@ function mapaSvg(d) {
     Getafe: { x: 238, y: 328, r: 22, lx: 0, chico: 1 },
     'Torrejón de Ardoz': { x: 312, y: 150, r: 22, lx: 0, chico: 1 },
     'Alcalá de Henares': { x: 320, y: 296, r: 22, lx: 0, chico: 1 },
-    Sevilla: { x: 200, y: 572 + Y, r: 30, lx: 1 },
-    Caribe: { x: 318, y: 426, r: 22, lx: 0, chico: 1 },
+    Sevilla: { x: 168, y: 160, r: 50, lx: 1 },
+    Barcelona: { x: 168, y: 160, r: 50, lx: 1 },
+    Caribe: { x: 222, y: 140, r: 50, lx: 0 },
     Pinto: { x: 150, y: 108 + Y, r: 38, lx: 1 },
     Valdemoro: { x: 158, y: 232 + Y, r: 44, lx: 1 },
     Ciempozuelos: { x: 258, y: 352 + Y, r: 36, lx: 0 },
@@ -187,10 +286,20 @@ function mapaSvg(d) {
       <text class="detalle" x="${tx}" y="${ny + (n.chico ? 15 : 17)}" text-anchor="${anchor}">${esc(det)}</text>
     </g>`;
   };
-  const a4 = `M214 240 C214 300 150 ${Y + 2} 150 ${Y + 44} C150 ${Y + 62} 149 ${Y + 84} 150 ${Y + 108} C153 ${Y + 150} 160 ${Y + 190} 158 ${Y + 232} C155 ${Y + 290} 157 ${Y + 342} 164 ${Y + 392} C168 ${Y + 430} 174 ${Y + 455} 176 ${Y + 478} C178 ${Y + 510} 192 ${Y + 540} 200 ${Y + 572}`;
+  const a4 = `M214 240 C214 300 150 ${Y + 2} 150 ${Y + 44} C150 ${Y + 62} 149 ${Y + 84} 150 ${Y + 108} C153 ${Y + 150} 160 ${Y + 190} 158 ${Y + 232} C155 ${Y + 290} 157 ${Y + 342} 164 ${Y + 392} C168 ${Y + 430} 174 ${Y + 455} 176 ${Y + 478} C178 ${Y + 505} 185 ${Y + 526} 192 ${Y + 546}`;
   const a6 = 'M214 240 C190 214 156 178 130 150 C110 120 100 64 62 64';
   const a1 = 'M214 240 V64';
-  return `<svg class="mapa-svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="22 2 336 ${Y + 616}" role="img" aria-label="Madrid y sus alrededores: A-6, A-1, A-2 a Alcalá de Henares, A-5 a Móstoles, A-42 a Fuenlabrada y el corredor de la A-4 de Pinto a Aranjuez y Sevilla. Al Caribe, en avión desde Madrid">
+  if (sec) {
+    const c = chico || { rumbos: [] };
+    return `<svg class="mapa-svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="22 2 336 340" role="img" aria-label="${esc(SECCIONES[sec].nombre)}: ${esc(d.keys.join(', '))}">
+    ${(c.vias || []).map((v) => `<path class="via fina" d="${v}"/><path class="via-eje" d="${v}"/>`).join('')}
+    ${(c.letras || []).map(([x, y, t]) => `<text class="ramal-txt" x="${x}" y="${y}">${t}</text>`).join('')}
+    ${c.rumbos.map(([x, y, t, an]) => `<text class="rumbo" x="${x}" y="${y}" text-anchor="${an}">${t}</text>`).join('')}
+    ${c.vuelo ? `<circle class="origen" cx="64" cy="266" r="5"/>${vueloSvg('vuelo-plano', c.vuelo, 1.1)}` : ''}
+    ${d.keys.map(nodo).join('')}
+  </svg>`;
+  }
+  return `<svg class="mapa-svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="22 2 336 ${Y + 558}" role="img" aria-label="Madrid y sus alrededores: A-6, A-1, A-2 a Alcalá de Henares, A-5 a Móstoles, A-42 a Fuenlabrada y el corredor de la A-4 de Pinto a Aranjuez">
     <text class="rumbo" x="66" y="19" text-anchor="middle">A CORUÑA ↖</text>
     <text class="rumbo" x="214" y="19" text-anchor="middle">BURGOS ↑</text>
     <path class="ramal" d="M130 150 C104 152 84 166 62 180"/>
@@ -213,9 +322,7 @@ function mapaSvg(d) {
     <g class="escudo"><rect x="228" y="132" width="40" height="22" rx="5"/><text x="248" y="148" text-anchor="middle">A-1</text></g>
     <g class="escudo"><rect x="166" y="${Y + 156}" width="40" height="22" rx="5"/><text x="186" y="${Y + 172}" text-anchor="middle">A-4</text></g>
     <text class="ramal-txt" x="212" y="${Y + 306}">M-404</text>
-    <text class="rumbo" x="246" y="${Y + 544}">ANDALUCÍA</text>
-    ${d.keys.includes('Caribe') ? '<rect class="marco" x="277" y="388" width="79" height="104" rx="12"/><text class="rumbo" x="316" y="505" text-anchor="middle">FUERA DE ESPAÑA</text>' : ''}
-    ${d.keys.includes('Caribe') ? vueloSvg('vuelo-plano', 'M263 254 C288 292 264 350 284 384 C289 392 295 397 301 404', 0.8) : ''}
+    <text class="rumbo" x="268" y="${Y + 552}" text-anchor="middle">ANDALUCÍA ↓</text>
     ${d.keys.map(nodo).join('')}
   </svg>`;
 }
@@ -296,7 +403,7 @@ function zonasPanel(d, pueblo, { zonaDe, sin, max = 0 }) {
 }
 
 // ---------------------------------------------------------------- el plano en 3D
-// El norte queda a la izquierda: así la A-4 va de lado a lado, de Madrid a Aranjuez.
+// Cada sección tiene su plano, centrado en [0, 0]. En Madrid el norte queda a la izquierda: así la A-4 va de lado a lado.
 // Cada web hecha es una placa apilada en su pueblo. [x, z]: x hacia el sur, z hacia el oeste (delante).
 const SITIO = {
   'Las Rozas': [-5.35, 0.95],
@@ -310,14 +417,27 @@ const SITIO = {
   Getafe: [-0.8, 0.1],
   'Torrejón de Ardoz': [-1.0, -1.9],
   'Alcalá de Henares': [0.55, -2.0],
-  Sevilla: [5.5, 0.35],
-  Caribe: [3.9, 2.5],
+  Sevilla: [0, 0.3],
+  Barcelona: [0, 0.3],
+  Caribe: [1.7, 0.3],
   Madrid: [-2.15, -0.1],
   Pinto: [0.5, 0.1],
   Valdemoro: [1.8, 0.35],
   Ciempozuelos: [3.2, -1.1],
-  Aranjuez: [4.3, 0.15],
+  Aranjuez: [4.75, 0.15],
   Otros: [4.6, -1.75],
+};
+// Letras sobre las carreteras: [texto, x, z, giro, alfa].
+const LETRAS_MADRID = [['A-4', 3.3, 0.45, -0.05], ['A-2', 1.75, -2.1, -0.1], ['A-6', -4.4, 0.95, 0.02], ['A-1', -3.55, -0.57, 0.12], ['M-404', 2.47, -0.32, -0.8, 0.4], ['← Norte', -6.3, 0.35, 0, 0.36], ['Andalucía →', 5.75, -0.3, 0, 0.36]];
+const LETRAS = {
+  Sevilla: [['A-4', -1.9, -0.5, 0.3], ['← Madrid', -4.4, -1.0, 0, 0.42], ['AP-4', 2.1, 0.6, 0.1], ['Cádiz →', 4.6, 0.55, 0, 0.42], ['A-49', -0.75, 1.75, -1], ['Huelva', -1.75, 3.0, 0, 0.42], ['A-92', 1.55, -0.85, -0.55], ['Granada', 3.3, -2.0, 0, 0.42]],
+  Barcelona: [['AP-7', -1.9, -0.5, 0.3], ['← Girona', -4.4, -1.0, 0, 0.42], ['AP-7', 2.1, 0.95, 0.25], ['Tarragona →', 4.6, 1.2, 0, 0.42], ['A-2', 1.3, 1.6, 0.8], ['Lleida', 2.75, 2.75, 0, 0.42], ['C-16', -1.9, 1.35, -0.45], ['Manresa', -3.6, 2.5, 0, 0.42]],
+  Caribe: [['Madrid', -3.3, 1.3, 0, 0.5]],
+};
+// Las carreteras de las secciones de una sola ciudad: salen de ella hacia fuera.
+const VIAS = {
+  Sevilla: [[[0, 0.3], [-1.9, -0.5], [-4.4, -1.35]], [[0, 0.3], [2.1, 0.6], [5.2, 0.9]], [[0, 0.3], [-0.75, 1.75], [-1.5, 2.75]], [[0, 0.3], [1.55, -0.85], [3.0, -1.75]]],
+  Barcelona: [[[0, 0.3], [-1.9, -0.5], [-4.4, -1.35]], [[0, 0.3], [2.1, 0.95], [5.0, 1.55]], [[0, 0.3], [1.3, 1.6], [2.2, 2.6]], [[0, 0.3], [-1.9, 1.35], [-3.3, 2.2]]],
 };
 const CAJA = [-7.2, -2.6, 14.4, 7.2]; // x, z, ancho y fondo del plano
 let planoHecho = '';
@@ -352,7 +472,9 @@ function pintaPlano(ks) {
     g.strokeStyle = 'rgba(255,255,255,.42)';
     g.stroke();
   };
-  const A4 = ['Madrid', 'Getafe', 'Pinto', 'Valdemoro', [3.05, 0.45], 'Aranjuez', 'Sevilla'];
+  for (const v of VIAS[ks[0]] || []) via(v, 8);
+  if (ks.includes('Madrid')) {
+  const A4 = ['Madrid', 'Getafe', 'Pinto', 'Valdemoro', [3.1, 0.5], 'Aranjuez', [6.9, 0.5]];
   via(A4, 9);
   via(['Madrid', 'Pozuelo de Alarcón', 'Las Rozas', [-7, 1.5]], 7);
   via(['Madrid', [-3.4, -0.55], 'Alcobendas', [-7, -1.0]], 7);
@@ -362,6 +484,13 @@ function pintaPlano(ks) {
   via(['Móstoles', 'Leganés', 'Fuenlabrada'], 4);
   via(['Madrid', [-1.4, 1.1], 'Móstoles'], 4);
   via(['Madrid', 'Torrejón de Ardoz', 'Alcalá de Henares', [2.3, -2.2]], 7);
+  }
+  if (ks.includes('Caribe')) {
+    g.beginPath();
+    g.arc(X(-3.3), Z(0.9), 13, 0, 7);
+    g.fillStyle = 'rgba(255,255,255,.55)';
+    g.fill();
+  }
   // Plazas: un disco limpio donde se apilan las webs.
   for (const k of ks) {
     const [x, z] = SITIO[k];
@@ -394,44 +523,30 @@ function pintaPlano(ks) {
     g.fillText(t, 0, 1);
     g.restore();
   };
-  // «Fuera de España», en su propio recuadro.
-  if (ks.includes('Caribe')) {
-    const [x, z] = SITIO.Caribe;
-    g.beginPath();
-    g.roundRect(X(x - 0.95), Z(z - 0.8), 1.9 * E, 2.15 * E, 40);
-    g.strokeStyle = 'rgba(255,255,255,.3)';
-    g.setLineDash([14, 12]);
-    g.stroke();
-    g.setLineDash([]);
-    letra('Fuera de España', x, z - 0.8, 0, 0.42);
-  }
-  letra('A-4', 3.05, 0.45, -0.05);
-  letra('A-2', 1.75, -2.1, -0.1);
-  letra('A-6', -4.4, 0.95, 0.02);
-  letra('A-1', -3.55, -0.57, 0.12);
-  letra('M-404', 2.47, -0.32, -0.8, 0.4);
-  letra('← Norte', -6.3, 0.35, 0, 0.36);
-  letra('Andalucía', 5.5, -0.5, 0, 0.36);
+  for (const [t, x, z, giro = 0, alfa = 0.5] of ks.includes('Madrid') ? LETRAS_MADRID : LETRAS[ks[0]] || []) letra(t, x, z, giro, alfa);
   Escena.plano(c, CAJA);
 }
 // El vuelo Madrid–Caribe: un arco por encima del plano.
+const MADRID_LEJOS = [-3.3, 0.9];
 const VUELO = Array.from({ length: 25 }, (_, i) => {
   const t = i / 24;
-  const [a, b] = [SITIO.Madrid, SITIO.Caribe];
-  return [a[0] + (b[0] - a[0]) * t, 4 * 0.72 * t * (1 - t), a[1] + (b[1] - a[1]) * t];
+  const [a, b] = [MADRID_LEJOS, SITIO.Caribe];
+  return [a[0] + (b[0] - a[0]) * t, 4 * 0.9 * t * (1 - t), a[1] + (b[1] - a[1]) * t];
 });
 const zonaMapa = (w, h) => ({ x: w * 0.02, y: h * 0.1, w: w * 0.96, h: h * 0.56 });
 const zonaPueblo = (w, h) => ({ x: w * 0.5, y: h * 0.05, w: w * 0.48, h: h * 0.5 });
 function escenaZonas(d, foco) {
   const el = $('#z-rot');
+  const sec = seccionVista();
   const ks = d.keys;
   const pueblos = ks.map((k) => ({ nombre: k, x: SITIO[k][0], z: SITIO[k][1], ids: d.st[k].websLista.filter((p) => p.mini).map((p) => p.id) }));
   const [x, z] = foco ? SITIO[foco] : [0, 0];
   const n = foco ? d.st[foco].webs : 0;
   const alto = foco ? Math.max(1.5, n * 0.0235 + 1) : 0;
-  const cam = foco ? { fx: x, fz: z, an: 3.2, al: alto, yaw: 0.34, pit: 0.36, apagar: foco, zona: zonaPueblo } : { fx: -0.1, fz: 0.4, an: 12.4, al: 4.6, yaw: 0.06, pit: 0.6, apagar: null, zona: zonaMapa };
-  const op = { pueblos, ...cam };
-  const sig = JSON.stringify([foco, pueblos.map((p) => p.ids.length), S.v]);
+  const cam = foco ? { fx: x, fz: z, an: 3.2, al: alto, yaw: 0.34, pit: 0.36, apagar: foco, zona: zonaPueblo } : sec ? { fx: 0, fz: 0.5, an: 9.4, al: 3.9, yaw: 0.06, pit: 0.6, apagar: null, zona: zonaMapa } : { fx: -0.1, fz: 0.4, an: 12.4, al: 4.6, yaw: 0.06, pit: 0.6, apagar: null, zona: zonaMapa };
+  const op = { pueblos, ...cam, entra: quieto.matches ? 0 : ui.zEntra || 0 };
+  ui.zEntra = 0;
+  const sig = JSON.stringify([foco, sec, pueblos.map((p) => p.ids.length), S.v]);
   if (Escena.cual === 'mapa' && ui.zSig === sig) return;
   ui.zSig = sig;
   pintaPlano(ks);
@@ -465,6 +580,7 @@ function escenaZonas(d, foco) {
   const mira = $('#z-mira');
   if (!mira._oye) {
     mira._oye = true;
+    if (!foco) deslizaSecciones(mira);
     const pueblo = (id) => ui.zPueblo.get(id);
     Escena.escuchar(mira, {
       vale: (id) => !!id,
@@ -490,10 +606,12 @@ function zonasMemo() {
 }
 
 const ZONAS_ACTIONS = {
+  'zona-sec': (_id, b) => pasaSeccion(+b.dataset.sec),
   'zona-open': (_id, b) => {
     const k = b.dataset.pueblo;
     if (ui.zona === k) return;
     ui.zona = k;
+    ui.zSec = seccionDe(k);
     ponGlobo('');
     ui.animate = true;
     main.scrollTop = 0;
@@ -515,20 +633,24 @@ const fechaEstudio = (t) => {
 };
 const botonProspectos = () => `<button class="btn small" data-act="buzon-open">${icon(V.movil ? 'download' : 'folder')}${V.movil ? 'Traer prospectos' : 'Abrir buzón'}</button>`;
 function renderZonas() {
-  const d = zonasMemo();
-  if (ui.zona && !d.st[ui.zona]) ui.zona = null;
-  if (ui.zona) return renderZonaDetalle(d, d.st[ui.zona]);
+  const todo = zonasMemo();
+  if (ui.zona && !todo.st[ui.zona]) ui.zona = null;
+  if (ui.zona) {
+    ui.zSec = seccionDe(ui.zona);
+    return renderZonaDetalle(todo, todo.st[ui.zona]);
+  }
+  const sec = seccionVista();
+  const d = soloSeccion(todo, sec);
+  const entra = ui.zEntra || 0;
   const tot = d.keys.reduce((a, k) => ({ pros: a.pros + d.st[k].pros, sinWeb: a.sinWeb + d.st[k].sinWeb, webs: a.webs + d.st[k].webs }), { pros: 0, sinWeb: 0, webs: 0 });
   const sub = d.hay
-    ? `Ocupación por zonas\u00a0· ${plural(tot.pros, 'prospecto', 'prospectos')} en el estudio${S.prospectos.actualizado ? ` (${fechaEstudio(S.prospectos.actualizado)})` : ''}\u00a0· ${tot.sinWeb} sin web propia\u00a0· ${plural(tot.webs, 'web hecha', 'webs hechas')}`
-    : `Ocupación por zonas\u00a0· ${plural(tot.webs, 'web hecha', 'webs hechas')}\u00a0· aún no ha llegado el estudio de prospectos, así que solo se cuentan tus webs`;
+    ? `${SECCIONES[sec].nombre}\u00a0· ${plural(tot.pros, 'prospecto', 'prospectos')} en el estudio${S.prospectos.actualizado ? ` (${fechaEstudio(S.prospectos.actualizado)})` : ''}\u00a0· ${tot.sinWeb} sin web propia\u00a0· ${plural(tot.webs, 'web hecha', 'webs hechas')}`
+    : `${SECCIONES[sec].nombre}\u00a0· ${plural(tot.webs, 'web hecha', 'webs hechas')}\u00a0· aún no ha llegado el estudio de prospectos, así que solo se cuentan tus webs`;
 
   const filas = d.keys
-    .map((k, i) => {
+    .map((k) => {
       const z = d.st[k];
-      const ap = apartadoDe(k);
-      const cab = !i || apartadoDe(d.keys[i - 1]) !== ap ? `<h3 class="pueblo-grupo">${ap}</h3>` : '';
-      return `${cab}<button class="pueblo-fila" data-act="zona-open" data-pueblo="${k}">
+      return `<button class="pueblo-fila" data-act="zona-open" data-pueblo="${k}">
         <span class="pf-nombre ${(MAPA_CORTO[k] || k).length > 12 ? 'largo' : ''}" title="${esc(k)}">${esc(MAPA_CORTO[k] || k)}${icon('chev')}</span>
         <span class="pf-n"><b>${d.hay ? z.pros : '—'}</b></span>
         <span class="pf-n"><b>${d.hay ? z.sinWeb : '—'}</b></span>
@@ -599,6 +721,8 @@ function renderZonas() {
       </table></div>`
     : '<p class="bloque-vacio">Todavía no hay sectores que mostrar.</p>';
 
+  const ciudad = sec ? d.keys[0] : '';
+  const barrios = ciudad && ciudad !== 'Caribe' ? zonasPanel(d, ciudad, { zonaDe: (z) => z, sin: 'Sin barrio apuntado', max: 12 }) : '';
   const top = d.mejores(d.pros);
   prosConPueblo = true;
   const tresD = Escena.hay3d;
@@ -607,22 +731,22 @@ function renderZonas() {
     ${
       tresD
         ? `<div class="escenario"><div class="mira" id="z-mira"></div><div class="rotulos" id="z-rot"></div>
-      <header class="z-cab"><div><h1>Zonas</h1><p class="sub">${esc(sub)}</p></div>${botonProspectos()}</header></div>`
+      <header class="z-cab"><div><h1>Zonas</h1><p class="sub">${esc(sub)}</p></div>${botonProspectos()}</header>${seccionNav(sec)}</div>`
         : `<header class="z-cab"><div><h1>Zonas</h1><p class="sub">${esc(sub)}</p></div>${botonProspectos()}</header>`
     }
     <div class="z-bajo">
       <div class="z-dos">
-        ${tresD ? '' : `<div class="mapa">${mapaSvg(d)}</div>`}
+        ${tresD ? '' : `<div class="mapa">${seccionNav(sec)}<div class="mapa-hoja ${entra ? (entra > 0 ? 'de-der' : 'de-izq') : ''}" id="z-hoja" data-sigue="1">${mapaSvg(d, sec)}</div></div>`}
         <div class="z-col">
         <div class="panel pueblos">
           <div class="panel-cab"><h2>Pueblo a pueblo</h2><p>${d.hay ? 'El avance son las webs hechas sobre los negocios sin web propia.' : 'Sin estudio todavía: solo se cuentan tus webs.'} Pulsa un pueblo para ver sus negocios.</p></div>
           <div class="pueblo-cab"><span>Pueblo</span><span>Prospectos</span><span>Sin web</span><span>Hechas</span><span>Enviadas</span><span>Respuestas</span><span>Vendidas</span><span>Avance</span></div>
           ${filas}
         </div>
-        <div class="panel barrios distritos">
+        ${sec ? '' : `<div class="panel barrios distritos">
           <div class="panel-cab"><h2>Madrid por distritos</h2><p>El distrito sale de la zona apuntada en el estudio o en la ficha. <span class="cara">€</span> distrito con negocios en zona cara.</p></div>
           ${madrid || '<p class="bloque-vacio">Aún no hay negocios ni webs de Madrid.</p>'}
-        </div>
+        </div>`}
         </div>
         <div class="z-col">
         ${
@@ -631,18 +755,26 @@ function renderZonas() {
             ${top.length ? `<div class="pros-lista">${top.map(prospectoRow).join('')}</div>` : '<p class="bloque-vacio">No queda ningún negocio sin web y sin demo en el estudio.</p>'}</div>`
             : ''
         }
-        <div class="panel barrios">
+        ${sec ? (barrios ? `<div class="panel barrios"><div class="panel-cab"><h2>${esc(ciudad)} por barrios</h2><p>Sale de la zona apuntada en el estudio o en la ficha.</p></div>${barrios}</div>` : '') : `<div class="panel barrios">
           <div class="panel-cab"><h2>Valdemoro por barrios</h2><p>Los barrios son aproximados: salen de la dirección de cada negocio.</p></div>
           ${valdemoro || '<p class="bloque-vacio">Aún no hay negocios ni webs de Valdemoro.</p>'}
-        </div>
+        </div>`}
         </div>
       </div>
-      <div class="panel"><div class="panel-cab"><h2>Sector por pueblo</h2><p>${d.hay ? 'En cada casilla: prospectos del estudio y, en negrita, webs hechas. El tono compara Madrid con Madrid y la A-4 con la A-4.' : 'Webs hechas por sector y pueblo.'}</p></div>${rejilla}</div>
+      <div class="panel"><div class="panel-cab"><h2>Sector por pueblo</h2><p>${d.hay ? 'En cada casilla: prospectos del estudio y, en negrita, webs hechas. ' + (sec ? 'Más tono, más negocios.' : 'El tono compara Madrid con Madrid y la A-4 con la A-4.') : 'Webs hechas por sector y pueblo.'}</p></div>${rejilla}</div>
     </div>
   </section>`,
     { con3d: tresD }
   );
   if (tresD) escenaZonas(d, null);
+  else {
+    ui.zEntra = 0;
+    const hoja = $('#z-hoja');
+    if (hoja && !hoja._oye) {
+      hoja._oye = true;
+      deslizaSecciones(hoja);
+    }
+  }
 }
 
 function renderZonaDetalle(d, z) {
@@ -692,5 +824,5 @@ function renderZonaDetalle(d, z) {
   </section>`,
     { con3d: tresD }
   );
-  if (tresD) escenaZonas(d, z.key);
+  if (tresD) escenaZonas(soloSeccion(d, seccionDe(z.key)), z.key);
 }

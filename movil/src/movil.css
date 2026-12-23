@@ -321,6 +321,9 @@ body[data-vista='preview']:not(:has(.scrim, .menu)) #toasts { top: auto; bottom:
 .panel { padding: 18px 16px; border-radius: 16px; }
 .panel-cab h2 { font-size: 18px; }
 .mapa { padding: 8px 4px 8px 16px; }
+.mapa .z-nav { margin-right: 12px; }
+.z-puntos { margin: -8px 0 -12px; }
+.z-puntos button { width: 44px; height: 44px; }
 .pueblo-cab, .pueblo-fila { grid-template-columns: minmax(0, 1fr) 40px 40px 40px 74px; padding: 0; gap: 4px; }
 .pueblo-cab { padding-bottom: 6px; font-size: 11px; align-items: end; line-height: 1.2; }
 .pueblo-cab span:nth-child(n+5):nth-child(-n+7), .pueblo-fila > :nth-child(n+5):nth-child(-n+7) { display: none; }

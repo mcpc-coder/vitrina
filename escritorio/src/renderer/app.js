@@ -118,6 +118,7 @@ let S = { projects: [], ideas: [], base: '', libraryDir: '', v: 0 };
 const ui = {
   view: 'hoy',
   zona: null,
+  zSec: 0, // la sección del mapa de Zonas
   drafts: {},
   deferred: false,
   pvId: null,
@@ -656,6 +657,10 @@ function tecla(e, desdeWeb = false) {
     return deshacer();
   }
   if (modals.length || openMenuEl) return;
+  if (ui.view === 'zonas' && !ui.zona && !escribiendo && !e.ctrlKey && !e.altKey && (k === 'arrowleft' || k === 'arrowright')) {
+    nada();
+    return pasaSeccion((ui.zSec || 0) + (k === 'arrowright' ? 1 : -1));
+  }
   if (e.ctrlKey && k === 'f') {
     nada();
     const q = ui.view === 'webs' && $('#q');

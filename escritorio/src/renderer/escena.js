@@ -573,6 +573,13 @@ const Escena = (() => {
     const fov = 24;
     const k = o.k || 0.42;
     ponCam({ yaw: o.yaw ?? 0.2, pit: o.pit ?? 0.62, fx: o.fx || 0, fy: 0.3, fz: o.fz || 0, fov, ...encuadre(o.an, o.al, zonaDe(o), fov), px: 0, pz: 0, pr: 7.5, plano: 1 }, 34);
+    // Al pasar de sección, el plano nuevo entra deslizándose por su lado.
+    if (o.entra && !rapido) {
+      cam.e.fx = cam.o.fx + -o.entra * 5;
+      cam.e.plano = 0;
+      cam.v.fx = cam.v.plano = 0;
+    }
+    o.entra = 0;
     const sitio = new Map();
     o.pueblos.forEach((g, gi) => g.ids.forEach((id, i) => sitio.set(id, [gi, i, g])));
     for (const p of M.placas) {
